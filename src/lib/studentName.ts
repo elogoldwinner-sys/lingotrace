@@ -25,3 +25,20 @@ export function studentDisplayName(student: NameSource | null | undefined, lang?
 export function primaryName(nameEn?: string, nameAr?: string): string {
   return (nameEn || "").trim() || (nameAr || "").trim();
 }
+
+const ARABIC_RE = /[\u0600-\u06FF]/;
+const LATIN_RE = /[A-Za-z]/;
+
+/**
+ * Puts each name under the language it is actually written in, when only one of
+ * the two fields is filled and it sits in the wrong one (Arabic typed under the
+ * English column, or English under the Arabic column). When both fields are
+ * filled, or the text is mixed, they are left exactly as given.
+ */
+export function sortNamesByScript(nameEn?: string, nameAr?: string): { nameEn: string; nameAr: string } {
+  const en = (nameEn || "").trim();
+  const ar = (nameAr || "").trim();
+  if (en && !ar && ARABIC_RE.test(en) && !LATIN_RE.test(en)) return { nameEn: "", nameAr: en };
+  if (ar && !en && LATIN_RE.test(ar) && !ARABIC_RE.test(ar)) return { nameEn: ar, nameAr: "" };
+  return { nameEn: en, nameAr: ar };
+}

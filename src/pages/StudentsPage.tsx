@@ -90,7 +90,7 @@ import RichText from "../components/common/RichText";
 import { reasonsForAmount, POSITIVE_POINTS_REASONS } from "../lib/pointsReasons";
 import { BTN_TONES } from "../lib/uiColors";
 import ReasonPicker, { useSaveCustomReason } from "../components/common/ReasonPicker";
-import { studentDisplayName, primaryName } from "../lib/studentName";
+import { studentDisplayName, primaryName, sortNamesByScript } from "../lib/studentName";
 
 interface BulkRow {
   name: string;
@@ -379,15 +379,15 @@ export default function StudentsPage() {
 
   async function handleAddStudent(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedClassId || !addNameEn.trim() || !addNameAr.trim()) return;
+    if (!selectedClassId || (!addNameEn.trim() && !addNameAr.trim())) return;
     if (maxStudents !== null && students.length >= maxStudents) return;
     setAddSubmitting(true);
     try {
       await createStudentManual({
         classId: selectedClassId,
         name: primaryName(addNameEn, addNameAr),
-        nameAr: addNameAr.trim(),
-        nameEn: addNameEn.trim(),
+        nameAr: addNameAr.trim() || undefined,
+        nameEn: addNameEn.trim() || undefined,
         parentName: addParentName.trim() || undefined,
         parentEmail: addParentEmail.trim() || undefined,
       });
@@ -415,8 +415,8 @@ export default function StudentsPage() {
         name: "Instructions",
         headers: ["Column / العمود", "Required / مطلوب", "Notes / ملاحظات"],
         rows: [
-          ["nameEn", "Yes / نعم", "Student's name in English / اسم الطالب بالإنجليزية"],
-          ["nameAr", "Yes / نعم", "Student's name in Arabic / اسم الطالب بالعربية"],
+          ["nameEn", "Optional / اختياري", "Student's name in English. Fill nameEn, nameAr, or both — at least one per row. / اسم الطالب بالإنجليزية. املأ nameEn أو nameAr أو كليهما — واحدًا على الأقل لكل صف."],
+          ["nameAr", "Optional / اختياري", "Student's name in Arabic. You can add the missing language later from the student's profile. / اسم الطالب بالعربية. يمكنك إضافة اللغة الناقصة لاحقًا من ملف الطالب."],
           ["parentName", "No / لا", "Parent's name / اسم ولي الأمر"],
           ["parentEmail", "No / لا", "Parent's e-mail / البريد الإلكتروني لولي الأمر"],
           ["parentWhatsapp", "No / لا", "Parent's WhatsApp with the country code, e.g. +966501234567 (a Saudi number like 0501234567 also works) / رقم واتساب ولي الأمر مع رمز الدولة، مثل +966501234567 (ويقبل الرقم السعودي مثل 0501234567)"],
@@ -442,13 +442,15 @@ export default function StudentsPage() {
         for (const [key, value] of Object.entries(rawRow)) cells[normKey(key)] = value;
         const pick = (...keys: string[]) => keys.map((k) => cells[k]).find((v) => v) || "";
         const legacy = pick("name", "studentname", "student");
-        let nameEn = pick("nameen", "englishname");
-        let nameAr = pick("namear", "arabicname");
+        let nameEn = pick("nameen", "englishname", "english");
+        let nameAr = pick("namear", "arabicname", "arabic");
         // Older files with a single "name" column: put it under the language it is written in.
         if (legacy && !nameEn && !nameAr) {
           if (/[\u0600-\u06FF]/.test(legacy)) nameAr = legacy;
           else nameEn = legacy;
         }
+        // A name typed in the wrong column (e.g. Arabic under nameEn) is moved to the language it is written in.
+        ({ nameEn, nameAr } = sortNamesByScript(nameEn, nameAr));
         const name = primaryName(nameEn, nameAr);
         const parentName = pick("parentname") || undefined;
         const parentEmail = pick("parentemail") || undefined;
@@ -460,7 +462,6 @@ export default function StudentsPage() {
           if (!parentWhatsapp) warning = t("students.bulkWarnWhatsapp", "WhatsApp number not recognised — the student is added without it");
         }
         if (!name) return { name: "", error: t("students.bulkErrorMissingName") };
-        if (!nameEn || !nameAr) return { name, nameAr, nameEn, parentName, parentEmail, parentWhatsapp, error: t("students.bulkErrorMissingBoth") };
         return { name, nameAr, nameEn, parentName, parentEmail, parentWhatsapp, warning };
       });
       setBulkRows(rows);
@@ -627,12 +628,17 @@ export default function StudentsPage() {
     const nameAr = nameArDraft.trim();
     const nameEn = nameEnDraft.trim();
     const trimmed = primaryName(nameEn, nameAr);
-    if (!nameAr || !nameEn) return;
+    if (!nameAr && !nameEn) return;
     setSavingName(true);
     try {
-      await updateStudent(detailStudent.id, { name: trimmed, nameAr, nameEn });
+      // A cleared field must be deleted explicitly: Firestore is set to ignore `undefined`, which would keep the old value.
+      await updateStudent(detailStudent.id, {
+        name: trimmed,
+        nameAr: (nameAr || deleteField()) as unknown as string,
+        nameEn: (nameEn || deleteField()) as unknown as string,
+      });
       // Keep the open window in step with what was just saved.
-      setDetailStudent((prev) => (prev ? { ...prev, name: trimmed, nameAr, nameEn } : prev));
+      setDetailStudent((prev) => (prev ? { ...prev, name: trimmed, nameAr: nameAr || undefined, nameEn: nameEn || undefined } : prev));
       setEditingName(false);
     } finally {
       setSavingName(false);
@@ -1087,16 +1093,16 @@ export default function StudentsPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="label-eyebrow block mb-1">{t("students.nameAr")}</label>
-                    <input autoFocus required dir="rtl" type="text" value={nameArDraft} onChange={(e) => setNameArDraft(e.target.value)} className="input-field" />
+                    <input autoFocus dir="rtl" type="text" value={nameArDraft} onChange={(e) => setNameArDraft(e.target.value)} className="input-field" />
                   </div>
                   <div>
                     <label className="label-eyebrow block mb-1">{t("students.nameEn")}</label>
-                    <input required dir="ltr" type="text" value={nameEnDraft} onChange={(e) => setNameEnDraft(e.target.value)} className="input-field" />
+                    <input dir="ltr" type="text" value={nameEnDraft} onChange={(e) => setNameEnDraft(e.target.value)} className="input-field" />
                   </div>
                 </div>
                 <p className="text-xs text-cream-600">{t("students.namesHint")}</p>
                 <div className="flex items-center gap-2">
-                  <button type="submit" disabled={savingName} className="btn-primary py-1.5 px-3 text-sm">
+                  <button type="submit" disabled={savingName || (!nameArDraft.trim() && !nameEnDraft.trim())} className="btn-primary py-1.5 px-3 text-sm">
                     {savingName ? t("common.loading") : t("common.save")}
                   </button>
                   <button
@@ -1373,11 +1379,11 @@ export default function StudentsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label-eyebrow block mb-1.5">{t("students.nameAr")}</label>
-              <input required dir="rtl" value={addNameAr} onChange={(e) => setAddNameAr(e.target.value)} className="input-field" />
+              <input autoFocus dir="rtl" value={addNameAr} onChange={(e) => setAddNameAr(e.target.value)} className="input-field" />
             </div>
             <div>
               <label className="label-eyebrow block mb-1.5">{t("students.nameEn")}</label>
-              <input required dir="ltr" value={addNameEn} onChange={(e) => setAddNameEn(e.target.value)} className="input-field" />
+              <input dir="ltr" value={addNameEn} onChange={(e) => setAddNameEn(e.target.value)} className="input-field" />
             </div>
           </div>
           <p className="text-xs text-cream-600">{t("students.namesHint")}</p>
@@ -1402,7 +1408,7 @@ export default function StudentsPage() {
             <button type="button" onClick={() => setAddModalOpen(false)} className="btn-secondary">
               {t("common.cancel")}
             </button>
-            <button type="submit" disabled={addSubmitting} className="btn-primary">
+            <button type="submit" disabled={addSubmitting || (!addNameAr.trim() && !addNameEn.trim())} className="btn-primary">
               {addSubmitting ? t("common.loading") : t("common.save")}
             </button>
           </div>
