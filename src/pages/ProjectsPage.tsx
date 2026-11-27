@@ -20,6 +20,7 @@ import Modal from "../components/common/Modal";
 import EmptyState from "../components/common/EmptyState";
 import Spinner from "../components/common/Spinner";
 import ClassSelector from "../components/common/ClassSelector";
+import { useConfirm } from "../contexts/ConfirmContext";
 
 const DEFAULT_MARK = 10;
 
@@ -29,6 +30,7 @@ function todayISO() {
 
 export default function ProjectsPage() {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const { user } = useAuth();
 
   const [classes, setClasses] = useState<ClassRecord[]>([]);
@@ -174,6 +176,11 @@ export default function ProjectsPage() {
   }
 
   async function handleDeleteProject(id: string) {
+    const title = projects.find((p) => p.id === id)?.title || "";
+    const ok = await confirm({
+      message: t("confirm.deleteProject", { defaultValue: "Delete the project “{{title}}”? Its submission link will stop working.", title }),
+    });
+    if (!ok) return;
     const previous = projects;
     setProjects((prev) => prev.filter((p) => p.id !== id));
     if (activeProject?.id === id) setActiveProject(null);

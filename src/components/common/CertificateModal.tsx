@@ -14,6 +14,7 @@ import { downloadCertificates } from "../../lib/certificate";
 import { useEffectiveSchoolLogo, useSchool } from "../../contexts/SchoolContext";
 import { formatNoteDate } from "../../lib/timestamps";
 import type { CertificateRecord, StudentRecord, TemplateCertificateInfo } from "../../types";
+import { useConfirm } from "../../contexts/ConfirmContext";
 
 const MAX_REASON = 180;
 
@@ -43,6 +44,7 @@ export default function CertificateModal({
   teacherId: string;
 }) {
   const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
   const { logo: schoolLogo } = useEffectiveSchoolLogo();
   const { profile } = useAuth();
   const { memberSchool, membership, memberAssets } = useSchool();
@@ -249,8 +251,8 @@ export default function CertificateModal({
                     <p className="truncate text-xs text-cream-600">{c.reason}</p>
                   </div>
                   <button
-                    onClick={() => {
-                      if (window.confirm(t("certificate.confirmRemove"))) deleteCertificate(c.id);
+                    onClick={async () => {
+                      if (await confirm({ message: t("certificate.confirmRemove"), confirmLabel: t("confirm.remove", "Remove") })) deleteCertificate(c.id);
                     }}
                     title={t("certificate.removeFromPortal")}
                     className="shrink-0 text-red-500 hover:text-red-700"

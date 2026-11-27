@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import { applyAppIdentity, appForPath, currentApp } from "./lib/appIdentity";
 import { AuthProvider } from "./contexts/AuthContext";
 import { SchoolProvider } from "./contexts/SchoolContext";
+import { ConfirmProvider } from "./contexts/ConfirmContext";
+import { UndoProvider } from "./contexts/UndoContext";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import PortalRoute from "./components/auth/PortalRoute";
 import AppLayout from "./components/layout/AppLayout";
@@ -75,6 +77,8 @@ export default function App() {
   return (
     <AuthProvider>
       <SchoolProvider>
+      <ConfirmProvider>
+      <UndoProvider>
       <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -157,6 +161,8 @@ export default function App() {
         <AppIdentitySync />
         <InstallDock />
       </BrowserRouter>
+      </UndoProvider>
+      </ConfirmProvider>
       </SchoolProvider>
     </AuthProvider>
   );

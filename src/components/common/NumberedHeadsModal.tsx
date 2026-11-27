@@ -7,6 +7,7 @@ import { awardPoints, awardPointsToMany } from "../../lib/services/pointsService
 import { POINTS_REASON_ICONS } from "../../lib/pointsReasons";
 import type { PointsReason } from "../../types";
 import { unlockSound } from "../../lib/sounds";
+import { usePointsUndo } from "../../lib/hooks/usePointsUndo";
 import { studentDisplayName } from "../../lib/studentName";
 import card1 from "../../assets/numbered-cards/card-1.png";
 import card2 from "../../assets/numbered-cards/card-2.png";
@@ -78,6 +79,7 @@ export default function NumberedHeadsModal({
   onMarkSaved?: (amount: number) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const registerUndo = usePointsUndo();
   const [round, setRound] = useState<Round | null>(null);
   const [drawnNumbers, setDrawnNumbers] = useState<number[]>([]);
   const [lastNumber, setLastNumber] = useState<number | null>(null);
@@ -172,8 +174,13 @@ export default function NumberedHeadsModal({
         awardedBy: teacherId,
         sessionId,
       };
-      if (wholeGroup) await awardPointsToMany(recipients.map((m) => m.id), base);
-      else await awardPoints({ ...base, studentId: target.id });
+      if (wholeGroup) {
+        const { undo } = await awardPointsToMany(recipients.map((m) => m.id), base);
+        registerUndo(undo, t("undo.groupWho", { defaultValue: "{{count}} students", count: undo.length }));
+      } else {
+        const { undo } = await awardPoints({ ...base, studentId: target.id });
+        registerUndo([undo], studentDisplayName(target, i18n.language));
+      }
       onMarkSaved?.(amount);
       advance(1);
     } catch {

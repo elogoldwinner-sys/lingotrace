@@ -10,6 +10,37 @@ import { sendParentAlert } from "./parentAlertsService";
 
 const service = createFirestoreService<PointsTransaction>("pointsTransactions");
 
+/** What is needed to take one mark back: the log entry to delete and the amount to subtract from the student's total. */
+export interface UndoableMark {
+  id: string;
+  studentId: string;
+  classId: string;
+  amount: number;
+}
+
+/**
+ * Takes marks back: deletes their log entries and subtracts the amounts from the students' running totals, in batched
+ * writes (totals use `increment`, so they stay right even if another mark landed in the meantime). Parent alerts that
+ * were already sent and badges already awarded are not withdrawn.
+ */
+export async function undoPointsTransactions(marks: UndoableMark[]): Promise<void> {
+  const CHUNK = 190; // each mark is one delete; plus at most one total update per student — well under 500 ops
+  for (let i = 0; i < marks.length; i += CHUNK) {
+    const group = marks.slice(i, i + CHUNK);
+    const batch = writeBatch(db);
+    const perStudent = new Map<string, number>();
+    group.forEach((m) => {
+      batch.delete(doc(db, "pointsTransactions", m.id));
+      perStudent.set(m.studentId, (perStudent.get(m.studentId) || 0) + m.amount);
+    });
+    perStudent.forEach((sum, studentId) => {
+      if (sum !== 0) batch.update(doc(db, "students", studentId), { points: increment(-sum) });
+    });
+    await batch.commit();
+  }
+  new Set(marks.map((m) => m.classId)).forEach((classId) => markRankingStale(classId));
+}
+
 export function subscribeToStudentPointsHistory(
   studentId: string,
   onData: (transactions: PointsTransaction[]) => void,
@@ -101,7 +132,10 @@ export async function awardPoints(data: {
   // Self-healing re-evaluation: check if the new total unlocks any badges.
   await evaluateBadgesForStudent(data.studentId, newTotal);
 
-  return { newTotal };
+  return {
+    newTotal,
+    undo: { id: transactionRef.id, studentId: data.studentId, classId: data.classId, amount: data.amount } as UndoableMark,
+  };
 }
 
 /** One-off (non-realtime) fetch of a student's points transactions within a date range, for report emails. */
@@ -122,15 +156,16 @@ export async function getPointsForStudentInRange(
   });
 }
 
-/** Gives the same mark to several students at once (e.g. a whole group). Resolves with how many were saved. */
+/** Gives the same mark to several students at once (e.g. a whole group). Resolves with the saved marks (for Undo). */
 export async function awardPointsToMany(
   studentIds: string[],
   data: Omit<Parameters<typeof awardPoints>[0], "studentId">
-): Promise<number> {
+): Promise<{ count: number; undo: UndoableMark[] }> {
   const results = await Promise.allSettled(studentIds.map((studentId) => awardPoints({ ...data, studentId })));
   const failed = results.filter((r) => r.status === "rejected").length;
   if (failed === results.length && failed > 0) throw new Error("Could not save the marks.");
-  return results.length - failed;
+  const undo = results.flatMap((r) => (r.status === "fulfilled" ? [r.value.undo] : []));
+  return { count: undo.length, undo };
 }
 
 /** Every mark the teacher gave inside one session (one-off fetch, oldest first). */
@@ -175,10 +210,12 @@ export async function awardSheet(
   classId: string,
   awardedBy: string,
   entries: SheetEntry[]
-): Promise<{ saved: string[]; failed: string[] }> {
+): Promise<{ saved: string[]; failed: string[]; undo: UndoableMark[] }> {
   const MAX_OPS = 400; // Firestore allows 500 per batch
   const saved: string[] = [];
   const failed: string[] = [];
+  const undo: UndoableMark[] = [];
+  const pendingUndo = new Map<string, UndoableMark[]>(); // per student, kept only once its batch is committed
 
   let batch = writeBatch(db);
   let ops = 0;
@@ -189,7 +226,10 @@ export async function awardSheet(
     const group = inBatch;
     try {
       await batch.commit();
-      group.forEach((e) => saved.push(e.studentId));
+      group.forEach((e) => {
+        saved.push(e.studentId);
+        undo.push(...(pendingUndo.get(e.studentId) || []));
+      });
     } catch (err) {
       console.error("Mark sheet batch failed", err);
       group.forEach((e) => failed.push(e.studentId));
@@ -204,8 +244,12 @@ export async function awardSheet(
     if (ops + need > MAX_OPS) await commit();
     const total = entry.marks.reduce((sum, m) => sum + m.amount, 0);
     batch.update(doc(db, "students", entry.studentId), { points: increment(total) });
+    const marksUndo: UndoableMark[] = [];
+    pendingUndo.set(entry.studentId, marksUndo);
     for (const m of entry.marks) {
-      batch.set(doc(collection(db, "pointsTransactions")), {
+      const markRef = doc(collection(db, "pointsTransactions"));
+      marksUndo.push({ id: markRef.id, studentId: entry.studentId, classId, amount: m.amount });
+      batch.set(markRef, {
         studentId: entry.studentId,
         classId,
         amount: m.amount,
@@ -260,5 +304,5 @@ export async function awardSheet(
     })
   );
 
-  return { saved, failed };
+  return { saved, failed, undo };
 }

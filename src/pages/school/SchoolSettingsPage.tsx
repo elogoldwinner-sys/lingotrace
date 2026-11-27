@@ -15,10 +15,12 @@ import FeatureGate from "../../components/common/FeatureGate";
 import Switch from "../../components/common/Switch";
 import { DEFAULT_TIMEZONE, safeTimezone } from "../../lib/schedule";
 import type { SchoolAssets } from "../../types";
+import { useConfirm } from "../../contexts/ConfirmContext";
 
 /** Principal only: school identity (name, logo, signature, stamp), approved subjects, and the "compare across subjects" switch. */
 export default function SchoolSettingsPage() {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const { staff, school, assets, refresh } = useSchool();
   const { audit } = useSchoolData();
   const { user } = useAuth();
@@ -170,7 +172,11 @@ export default function SchoolSettingsPage() {
               <button
                 type="button"
                 title={t("sp.remove", "Remove")}
-                onClick={() => window.confirm(t("sp.confirmRemoveSubject", { defaultValue: "Remove “{{s}}” from the list?", s })) && run(() => updateSchool(sch.id, { subjects: sch.subjects.filter((x) => x !== s) }), t("sp.subjectsList", "Subjects"))}
+                onClick={async () => {
+                  if (await confirm({ message: t("sp.confirmRemoveSubject", { defaultValue: "Remove “{{s}}” from the list?", s }), confirmLabel: t("confirm.remove", "Remove"), warning: false })) {
+                    run(() => updateSchool(sch.id, { subjects: sch.subjects.filter((x) => x !== s) }), t("sp.subjectsList", "Subjects"));
+                  }
+                }}
               >
                 <X size={13} />
               </button>

@@ -24,6 +24,7 @@ import Modal from "../components/common/Modal";
 import EmptyState from "../components/common/EmptyState";
 import Spinner from "../components/common/Spinner";
 import ClassSelector from "../components/common/ClassSelector";
+import { useConfirm } from "../contexts/ConfirmContext";
 
 type Source = "gatway" | "play";
 
@@ -264,6 +265,7 @@ function AssignmentResults({
 
 export default function LinkedActivitiesPage() {
   const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
   const { user } = useAuth();
 
   const [source, setSource] = useState<Source>("gatway");
@@ -507,7 +509,9 @@ export default function LinkedActivitiesPage() {
                     {expandedId === a.id ? t("linked.hideResults") : t("linked.showResults")}
                   </button>
                   <button
-                    onClick={() => deleteLinkedAssignment(a.id)}
+                    onClick={async () => {
+                      if (await confirm({ message: t("confirm.deleteLinked", "Delete this linked activity and its results?") })) deleteLinkedAssignment(a.id);
+                    }}
                     className="text-red-500 hover:text-red-700"
                     title={t("common.delete")}
                   >

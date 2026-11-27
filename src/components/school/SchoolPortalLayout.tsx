@@ -9,6 +9,7 @@ import { leaveSchoolAsStaff, updateSchool } from "../../lib/services/schoolServi
 import { subscribeUnreadCount } from "../../lib/services/ticketsService";
 import { SchoolDataProvider } from "./SchoolDataContext";
 import type { StaffRole } from "../../types";
+import { useConfirm } from "../../contexts/ConfirmContext";
 
 const TABS: { to: string; key: string; label: string; roles: StaffRole[] }[] = [
   { to: "/school", key: "overview", label: "Overview", roles: ["principal", "departmentHead", "counselor", "supervisor", "coordinator"] },
@@ -25,6 +26,7 @@ const TABS: { to: string; key: string; label: string; roles: StaffRole[] }[] = [
 /** Shell of the principal / department head / counselor portal: school header + role-based tabs. */
 export default function SchoolPortalLayout() {
   const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
   const { user, profile, portalParent, portalStudent, signOut, loading: authLoading } = useAuth();
   const { staff, school, loading, refresh } = useSchool();
   const navigate = useNavigate();
@@ -171,7 +173,7 @@ export default function SchoolPortalLayout() {
                   disabled={leaving}
                   className="btn-secondary mt-2 text-sm"
                   onClick={async () => {
-                    if (!window.confirm(t("sp.confirmLeave", "Remove this school access from your Gmail? You can then join another school or be added again later."))) return;
+                    if (!(await confirm({ message: t("sp.confirmLeave", "Remove this school access from your Gmail? You can then join another school or be added again later."), confirmLabel: t("confirm.remove", "Remove"), warning: false }))) return;
                     setLeaving(true);
                     try {
                       await leaveSchoolAsStaff(staff.email);

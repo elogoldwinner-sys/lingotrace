@@ -9,6 +9,8 @@ import { buildNoteAlertText, finishWhatsappTab, openPendingWhatsappTab } from ".
 import { subscribeToClasses } from "../lib/services/classesService";
 import { subscribeToStudents } from "../lib/services/studentsService";
 import { awardPoints, awardPointsToMany } from "../lib/services/pointsService";
+import { usePointsUndo } from "../lib/hooks/usePointsUndo";
+import { studentDisplayName } from "../lib/studentName";
 import { createNote } from "../lib/services/notesService";
 import RichTextEditor from "../components/common/RichTextEditor";
 import { richHtmlToPlainText, sanitizeRichHtml } from "../lib/richText";
@@ -48,6 +50,7 @@ import { reasonsForAmount, POSITIVE_POINTS_REASONS } from "../lib/pointsReasons"
 import ReasonPicker, { useSaveCustomReason } from "../components/common/ReasonPicker";
 import FixedReasonBar from "../components/common/FixedReasonBar";
 import { activeFixedReason, getReasonDefaults } from "../lib/reasonDefaults";
+import { useConfirm } from "../contexts/ConfirmContext";
 
 const STATUS_STYLES: Record<AttendanceStatus, string> = {
   present: "bg-green-100 text-green-700 border-green-300",
@@ -73,6 +76,8 @@ function todayISO() {
  */
 export default function SessionsPage({ archived = false }: { archived?: boolean }) {
   const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
+  const registerUndo = usePointsUndo();
   const { user, profile } = useAuth();
   const parentAlerts = useParentAlertsEnabled();
   const [classes, setClasses] = useState<ClassRecord[]>([]);
@@ -393,12 +398,14 @@ export default function SessionsPage({ archived = false }: { archived?: boolean 
       sessionId: activeSessionId || undefined,
     };
     if (awardWholeGroup && pointsModalStudent.group) {
-      await awardPointsToMany(
+      const { undo } = await awardPointsToMany(
         groupRecipients(pointsModalStudent).map((st) => st.id),
         base
       );
+      registerUndo(undo, t("undo.groupWho", { defaultValue: "{{count}} students", count: undo.length }));
     } else {
-      await awardPoints({ ...base, studentId: pointsModalStudent.id });
+      const { undo } = await awardPoints({ ...base, studentId: pointsModalStudent.id });
+      registerUndo([undo], studentDisplayName(pointsModalStudent, i18n.language));
     }
     if (pointsAmount !== 0) setReinforcement({ id: Date.now(), amount: pointsAmount });
     setPointsModalStudent(null);
@@ -556,8 +563,12 @@ export default function SessionsPage({ archived = false }: { archived?: boolean 
                             {s.objectives && <p className="text-sm text-cream-600 mt-1">{s.objectives}</p>}
                           </div>
                           <span
-                            onClick={(e) => {
+                            onClick={async (e) => {
                               e.stopPropagation();
+                              const ok = await confirm({
+                                message: t("confirm.deleteSession", { defaultValue: "Delete the session “{{title}}”? Its roster and summary will be removed.", title: s.title }),
+                              });
+                              if (!ok) return;
                               deleteSession(s.id);
                               if (activeSessionId === s.id) setActiveSessionId(null);
                             }}

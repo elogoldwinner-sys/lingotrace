@@ -27,9 +27,11 @@ import EmptyState from "../components/common/EmptyState";
 import Spinner from "../components/common/Spinner";
 import ClassSelector from "../components/common/ClassSelector";
 import { formatNoteDate } from "../lib/timestamps";
+import { useConfirm } from "../contexts/ConfirmContext";
 
 export default function NotesPage() {
   const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
   const { user } = useAuth();
   const parentAlerts = useParentAlertsEnabled();
   const [classes, setClasses] = useState<ClassRecord[]>([]);
@@ -193,7 +195,12 @@ export default function NotesPage() {
                       </span>
                     ))}
                 </div>
-                <button onClick={() => deleteNote(n.id)} className="text-cream-600 hover:text-red-600 p-1 shrink-0">
+                <button
+                  onClick={async () => {
+                    if (await confirm({ message: t("confirm.deleteNote", "Delete this note?") })) deleteNote(n.id);
+                  }}
+                  className="text-cream-600 hover:text-red-600 p-1 shrink-0"
+                >
                   <Trash2 size={16} />
                 </button>
               </div>

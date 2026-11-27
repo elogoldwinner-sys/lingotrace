@@ -12,6 +12,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useSchoolData } from "../../components/school/SchoolDataContext";
 import { listStaff, normEmail, removeStaffAccess, saveStaffAccess, updateStaffScope } from "../../lib/services/schoolService";
 import type { StaffAccess, StaffRole } from "../../types";
+import { useConfirm } from "../../contexts/ConfirmContext";
 
 const chip = (active: boolean) =>
   `rounded-full border px-3 py-1.5 text-sm font-semibold transition ${
@@ -26,6 +27,7 @@ const EMPTY: Scope = { allClasses: false, grades: [], classKeys: [] };
  */
 export default function SchoolStaffPage() {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const { user } = useAuth();
   const { staff, school } = useSchool();
   const { classes } = useSchoolData();
@@ -153,7 +155,7 @@ export default function SchoolStaffPage() {
   }
 
   async function remove(a: StaffAccess) {
-    if (!window.confirm(t("sp.confirmRemoveStaff", { defaultValue: "Remove {{email}}?", email: a.email }))) return;
+    if (!(await confirm({ message: t("sp.confirmRemoveStaff", { defaultValue: "Remove {{email}}?", email: a.email }), confirmLabel: t("confirm.remove", "Remove"), warning: false }))) return;
     try {
       await removeStaffAccess(a.email);
       await load();

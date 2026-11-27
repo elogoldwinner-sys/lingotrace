@@ -5,6 +5,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useEffectiveSchoolLogo } from "../../contexts/SchoolContext";
 import { uploadToCloudinary } from "../../lib/cloudinary";
 import { syncSchoolLogoForTeacher } from "../../lib/services/studentsService";
+import { useConfirm } from "../../contexts/ConfirmContext";
 
 /**
  * The school logo, in a circular frame at the start of the teacher header.
@@ -15,6 +16,7 @@ import { syncSchoolLogoForTeacher } from "../../lib/services/studentsService";
  */
 export default function SchoolLogo({ size = 48 }: { size?: number }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const { profile, updateTeacherSchoolLogo } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +56,7 @@ export default function SchoolLogo({ size = 48 }: { size?: number }) {
 
   async function handleRemove(e: React.MouseEvent) {
     e.stopPropagation();
-    if (!window.confirm(t("school.confirmRemove"))) return;
+    if (!(await confirm({ message: t("school.confirmRemove"), confirmLabel: t("confirm.remove", "Remove"), warning: false }))) return;
     setBusy(true);
     try {
       await updateTeacherSchoolLogo(null);

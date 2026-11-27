@@ -22,6 +22,7 @@ import { plainTextToHtml, richHtmlToPlainText, sanitizeRichHtml } from "../lib/r
 import { useTheme } from "../contexts/ThemeContext";
 import KidDashboard from "../components/dashboard/KidDashboard";
 import PeriodNowCard from "../components/common/PeriodNowCard";
+import { useConfirm } from "../contexts/ConfirmContext";
 
 function StatCard({
   icon,
@@ -159,6 +160,7 @@ function AnnouncementEditor({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const { user, profile } = useAuth();
   // Formatted body (HTML). Announcements posted before formatting existed only have plain text — converted so they open with their line breaks.
   const [textHtml, setTextHtml] = useState(
@@ -282,6 +284,7 @@ function AnnouncementEditor({
 
   async function handleRemove() {
     if (!announcement) return;
+    if (!(await confirm({ message: t("confirm.deleteAnnouncement", "Delete this announcement?") }))) return;
     setSaving(true);
     try {
       await deleteAnnouncement(announcement.id);

@@ -7,6 +7,7 @@ import { useFeature } from "../../contexts/SchoolContext";
 import { awardSheet } from "../../lib/services/pointsService";
 import { BUILTIN_KINDS, assessmentNote, getAssessmentPrefs, kindLabel } from "../../lib/assessments";
 import { studentDisplayName } from "../../lib/studentName";
+import { usePointsUndo } from "../../lib/hooks/usePointsUndo";
 import type { StudentRecord } from "../../types";
 
 /** One column of the sheet: a single quiz / exam / spelling exam / project, with the name the teacher gave it. */
@@ -44,6 +45,7 @@ export default function MarkSheetModal({
   students: StudentRecord[];
 }) {
   const { t, i18n } = useTranslation();
+  const registerUndo = usePointsUndo();
   const { user, profile, updateTeacherAssessmentKinds } = useAuth();
   // Removing / adding assessment types is part of "edit reasons", which the platform admin can switch off per school.
   const canEdit = useFeature("editReasons");
@@ -164,7 +166,10 @@ export default function MarkSheetModal({
           })),
         };
       });
-      const { saved, failed } = await awardSheet(classId, user.uid, entries);
+      const { saved, failed, undo } = await awardSheet(classId, user.uid, entries);
+      if (undo.length > 0) {
+        registerUndo(undo, t("undo.groupWho", { defaultValue: "{{count}} students", count: saved.length }));
+      }
       const savedSet = new Set(saved);
       setCells((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !savedSet.has(k.split("\u0001")[0]))));
       const markCount = filled.filter((f) => savedSet.has(f.studentId)).length;

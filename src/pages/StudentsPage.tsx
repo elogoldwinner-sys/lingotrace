@@ -41,6 +41,7 @@ import {
   updateStudent,
 } from "../lib/services/studentsService";
 import { awardPoints, subscribeToStudentPointsHistoryAsTeacher } from "../lib/services/pointsService";
+import { usePointsUndo } from "../lib/hooks/usePointsUndo";
 import { subscribeToStudentAttendanceAsTeacher } from "../lib/services/attendanceService";
 import { subscribeToStudentNotesAsTeacher, deleteNote } from "../lib/services/notesService";
 import { subscribeToSessions } from "../lib/services/sessionsService";
@@ -91,6 +92,7 @@ import { reasonsForAmount, POSITIVE_POINTS_REASONS } from "../lib/pointsReasons"
 import { BTN_TONES } from "../lib/uiColors";
 import ReasonPicker, { useSaveCustomReason } from "../components/common/ReasonPicker";
 import { studentDisplayName, primaryName, sortNamesByScript } from "../lib/studentName";
+import { useConfirm } from "../contexts/ConfirmContext";
 
 interface BulkRow {
   name: string;
@@ -125,6 +127,8 @@ function daysAgoISO(days: number) {
 
 export default function StudentsPage() {
   const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
+  const registerUndo = usePointsUndo();
   const dn = (st: Parameters<typeof studentDisplayName>[0]) => studentDisplayName(st, i18n.language);
   const { user, profile, loading: authLoading } = useAuth();
   const { logo: schoolLogo } = useEffectiveSchoolLogo();
@@ -336,7 +340,7 @@ export default function StudentsPage() {
   }, [students, detailStudent]);
 
   async function handleDelete(id: string) {
-    if (!window.confirm(t("students.confirmDeleteOne"))) return;
+    if (!(await confirm({ message: t("students.confirmDeleteOne"), confirmLabel: t("confirm.remove", "Remove") }))) return;
     await deleteStudent(id);
   }
 
@@ -366,7 +370,7 @@ export default function StudentsPage() {
 
   async function handleDeleteSelected() {
     if (selectedIds.size === 0) return;
-    if (!window.confirm(t("students.confirmDeleteMany", { count: selectedIds.size }))) return;
+    if (!(await confirm({ message: t("students.confirmDeleteMany", { count: selectedIds.size }), confirmLabel: t("confirm.remove", "Remove") }))) return;
     setBulkDeleting(true);
     try {
       await deleteManyStudents(Array.from(selectedIds));
@@ -507,7 +511,7 @@ export default function StudentsPage() {
 
   async function handleResetStudent() {
     if (!detailStudent) return;
-    if (!window.confirm(t("students.confirmResetStudent", { name: dn(detailStudent) }))) return;
+    if (!(await confirm({ message: t("students.confirmResetStudent", { name: dn(detailStudent) }), confirmLabel: t("confirm.reset", "Reset") }))) return;
     setResettingStudent(true);
     setResetDone(false);
     try {
@@ -522,7 +526,7 @@ export default function StudentsPage() {
     if (!detailStudent) return;
     const parentUids = detailStudent.parentUids || [];
     if (parentUids.length === 0) return;
-    if (!window.confirm(t("students.confirmRemoveParentAccess", { name: dn(detailStudent) }))) return;
+    if (!(await confirm({ message: t("students.confirmRemoveParentAccess", { name: dn(detailStudent) }), confirmLabel: t("confirm.remove", "Remove"), warning: false }))) return;
     setRemovingParentAccess(true);
     try {
       // Each removal only ever drops one entry from that parent's own
@@ -553,7 +557,7 @@ export default function StudentsPage() {
   async function handleResetClass() {
     if (!selectedClassId || students.length === 0) return;
     const className = classes.find((c) => c.id === selectedClassId)?.name || "";
-    if (!window.confirm(t("students.confirmResetClass", { className }))) return;
+    if (!(await confirm({ message: t("students.confirmResetClass", { className }), confirmLabel: t("confirm.reset", "Reset") }))) return;
     setResettingClass(true);
     try {
       await resetClassData(students.map((s) => s.id));
@@ -581,7 +585,7 @@ export default function StudentsPage() {
     const customText = pointsReason === "custom" ? pointsNote.trim() : "";
     if (pointsReason === "custom" && !customText) return;
     if (customText && rememberReason) await saveCustomReason(pointsModalStudent.classId, pointsAmount >= 0, customText);
-    await awardPoints({
+    const { undo } = await awardPoints({
       studentId: pointsModalStudent.id,
       classId: pointsModalStudent.classId,
       amount: pointsAmount,
@@ -589,6 +593,7 @@ export default function StudentsPage() {
       note: customText || undefined,
       awardedBy: user.uid,
     });
+    registerUndo([undo], dn(pointsModalStudent));
     setPointsModalStudent(null);
     setPointsAmount(1);
     setPointsNote("");
@@ -1318,7 +1323,9 @@ export default function StudentsPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => deleteNote(n.id)}
+                          onClick={async () => {
+                            if (await confirm({ message: t("confirm.deleteNote", "Delete this note?") })) deleteNote(n.id);
+                          }}
                           title={t("common.delete")}
                           className="shrink-0 opacity-60 hover:opacity-100 hover:text-red-700 p-0.5"
                         >

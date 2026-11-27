@@ -18,10 +18,12 @@ import {
   syncClassesToSchool,
 } from "../../lib/services/schoolService";
 import type { SchoolTeacher, TeacherReplacement } from "../../types";
+import { useConfirm } from "../../contexts/ConfirmContext";
 
 /** Principal: approve / reject / remove teachers. Department head: the teachers of their subject (read-only). */
 export default function SchoolTeachersPage() {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const { staff, school } = useSchool();
   const { teachers, classes, loading, reload, audit } = useSchoolData();
   const [busyId, setBusyId] = useState("");
@@ -47,7 +49,7 @@ export default function SchoolTeachersPage() {
 
   async function act(m: SchoolTeacher, action: "approve" | "reject" | "remove") {
     if (!school) return;
-    if (action === "remove" && !window.confirm(t("sp.confirmRemoveTeacher", { defaultValue: "Remove {{name}} from the school? Their classes will no longer be visible to the school, and any school-portal role on this Gmail is removed too.", name: m.name }))) return;
+    if (action === "remove" && !(await confirm({ confirmLabel: t("confirm.remove", "Remove"), warning: false, message: t("sp.confirmRemoveTeacher", { defaultValue: "Remove {{name}} from the school? Their classes will no longer be visible to the school, and any school-portal role on this Gmail is removed too.", name: m.name }) }))) return;
     setBusyId(m.uid);
     setError("");
     try {

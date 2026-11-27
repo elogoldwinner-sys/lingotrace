@@ -26,9 +26,11 @@ import Modal from "../components/common/Modal";
 import QrInviteModal from "../components/classes/QrInviteModal";
 import EmptyState from "../components/common/EmptyState";
 import Spinner from "../components/common/Spinner";
+import { useConfirm } from "../contexts/ConfirmContext";
 
 export default function ClassesPage() {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const { user, profile } = useAuth();
   const { membership, school } = useSchool();
   // A teacher who asked to join a school picks a grade + section (and a subject from the principal's list) for every class.
@@ -224,8 +226,12 @@ export default function ClassesPage() {
     }
   }
 
-  async function handleDelete(id: string) {
-    await deleteClass(id);
+  async function handleDelete(c: ClassRecord) {
+    const ok = await confirm({
+      message: t("confirm.deleteClass", { defaultValue: "Delete the class “{{name}}”? The class and its records will be permanently removed.", name: c.name }),
+    });
+    if (!ok) return;
+    await deleteClass(c.id);
   }
 
   /** "Share with parents": opens the class's invite QR code, which also offers copy-image, download and copy-link. */
@@ -323,7 +329,7 @@ export default function ClassesPage() {
                   )}
                 </div>
                 <button
-                  onClick={() => handleDelete(c.id)}
+                  onClick={() => handleDelete(c)}
                   className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border-2 border-red-200 bg-red-50 text-red-600 transition hover:-translate-y-0.5 hover:border-red-600 hover:bg-red-600 hover:text-white hover:shadow-[0_6px_14px_rgba(220,38,38,0.35)] active:scale-95"
                   aria-label={t("common.delete", "Delete")}
                 >
@@ -388,8 +394,8 @@ export default function ClassesPage() {
                           {g.teacherId ? t("classes.active") : t("classes.pending")}
                         </span>
                         <button
-                          onClick={() => {
-                            if (!g.teacherId || window.confirm(t("classes.removeTeacherConfirm", { teacher: g.teacherEmail, subject: g.subject }))) {
+                          onClick={async () => {
+                            if (!g.teacherId || (await confirm({ message: t("classes.removeTeacherConfirm", { teacher: g.teacherEmail, subject: g.subject }), confirmLabel: t("confirm.remove", "Remove") }))) {
                               deleteClass(g.id).catch(() => setInviteError(t("classes.addTeacherError")));
                             }
                           }}
