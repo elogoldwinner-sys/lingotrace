@@ -21,6 +21,6 @@ export function useSchedule(): ScheduleInfo {
   const staffOfSchool = !approved && !!staff && !!school;
   const inSchool = approved || staffOfSchool;
   const raw = approved ? memberSchool?.schedule : staffOfSchool ? school!.schedule : profile?.ownSchedule;
-  const schedule: Schedule | null = raw && raw.periods?.length ? { timezone: safeTimezone(raw.timezone), days: raw.days || [], periods: raw.periods } : null;
+  const schedule: Schedule | null = raw && raw.periods?.length ? { timezone: safeTimezone(raw.timezone), days: raw.days || [], periods: raw.periods, dayPeriods: raw.dayPeriods } : null;
   return { schedule, source: inSchool ? "school" : "own", loading: loading || (approved && !memberSchool) };
 }

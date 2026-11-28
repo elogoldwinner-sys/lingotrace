@@ -5,7 +5,7 @@ import ScheduleEditor from "./ScheduleEditor";
 import { useAuth } from "../../contexts/AuthContext";
 import { useSchool } from "../../contexts/SchoolContext";
 import { useSchedule } from "../../lib/useSchedule";
-import { deviceTimezone, slotKey } from "../../lib/schedule";
+import { deviceTimezone, maxPeriodCount, periodsFor, slotKey } from "../../lib/schedule";
 import type { ClassRecord } from "../../types";
 
 /**
@@ -51,7 +51,12 @@ export default function TimetableModal({
     try {
       // Keep only classes that still exist.
       const ids = new Set(classes.map((c) => c.id));
-      const clean = Object.fromEntries(Object.entries(draft).filter(([, id]) => !!id && ids.has(id as string)));
+      // …and only slots that still exist (a school day, and a period that day actually has).
+      const slotExists = (key: string) => {
+        const [day, idx] = key.split("-").map(Number);
+        return !!schedule && schedule.days.includes(day) && idx < periodsFor(schedule, day).length;
+      };
+      const clean = Object.fromEntries(Object.entries(draft).filter(([key, id]) => !!id && ids.has(id as string) && slotExists(key)));
       await updateTeacherTimetable(clean);
       setMessage(t("sched.timetableSaved", "Timetable saved."));
     } catch (err) {
@@ -124,16 +129,28 @@ export default function TimetableModal({
                   </tr>
                 </thead>
                 <tbody>
-                  {schedule.periods.map((p, i) => (
+                  {Array.from({ length: maxPeriodCount(schedule) }, (_, i) => (
                     <tr key={i} className="border-t border-cream-300">
                       <td className="px-3 py-1.5">
                         <p className="font-bold text-navy">{t("sched.periodN", { defaultValue: "Period {{n}}", n: i + 1 })}</p>
-                        <p className="text-xs text-cream-600" dir="ltr">
-                          {p.start}–{p.end}
-                        </p>
+                        {schedule.periods[i] && (
+                          <p className="text-xs text-cream-600" dir="ltr">
+                            {schedule.periods[i].start}–{schedule.periods[i].end}
+                          </p>
+                        )}
                       </td>
                       {schedule.days.map((d) => {
                         const key = slotKey(d, i);
+                        const dayList = periodsFor(schedule, d);
+                        const ownTimes = !!schedule.dayPeriods?.[String(d)]?.length;
+                        // This day has no such period (a shorter day).
+                        if (i >= dayList.length) {
+                          return (
+                            <td key={d} className="px-2 py-1 text-center text-cream-500">
+                              —
+                            </td>
+                          );
+                        }
                         return (
                           <td key={d} className="px-2 py-1">
                             <select
@@ -156,6 +173,11 @@ export default function TimetableModal({
                                 </option>
                               ))}
                             </select>
+                            {ownTimes && (
+                              <p className="mt-0.5 text-[11px] font-semibold text-gold" dir="ltr">
+                                {dayList[i].start}–{dayList[i].end}
+                              </p>
+                            )}
                           </td>
                         );
                       })}

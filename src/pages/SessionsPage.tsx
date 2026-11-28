@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { startOfWeek, addDays, format as formatDate, parseISO } from "date-fns";
-import { Plus, Minus, Trash2, Disc3, ChevronDown, X, Layers, NotebookPen, Users, ClipboardList, CalendarCheck } from "lucide-react";
+import { Plus, Minus, Trash2, Disc3, ChevronDown, X, Layers, NotebookPen, Users, ClipboardList, CalendarCheck, CalendarClock } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useParentAlertsEnabled } from "../contexts/SchoolContext";
 import { buildNoteAlertText, finishWhatsappTab, openPendingWhatsappTab } from "../lib/parentAlerts";
@@ -51,6 +51,9 @@ import ReasonPicker, { useSaveCustomReason } from "../components/common/ReasonPi
 import FixedReasonBar from "../components/common/FixedReasonBar";
 import { activeFixedReason, getReasonDefaults } from "../lib/reasonDefaults";
 import { useConfirm } from "../contexts/ConfirmContext";
+import { useSchedule } from "../lib/useSchedule";
+import { buildScheduleSessionDrafts, createSessionsFromSchedule, MAX_SCHEDULE_RANGE_DAYS } from "../lib/services/sessionsService";
+import TimetableModal from "../components/common/TimetableModal";
 
 const STATUS_STYLES: Record<AttendanceStatus, string> = {
   present: "bg-green-100 text-green-700 border-green-300",
@@ -94,6 +97,17 @@ export default function SessionsPage({ archived = false }: { archived?: boolean 
   const [bulkStart, setBulkStart] = useState(todayISO());
   const [bulkEnd, setBulkEnd] = useState(todayISO());
   const [weekdayCounts, setWeekdayCounts] = useState<WeekdaySessionCounts>([0, 1, 1, 1, 1]);
+
+  // "Add from my schedule": sessions created from the teacher's timetable for a date range.
+  const { schedule } = useSchedule();
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [timetableOpen, setTimetableOpen] = useState(false);
+  const [schedStart, setSchedStart] = useState(() => formatDate(new Date(), "yyyy-MM-dd"));
+  const [schedEnd, setSchedEnd] = useState(() => formatDate(addDays(new Date(), 27), "yyyy-MM-dd"));
+  const [schedScope, setSchedScope] = useState<"class" | "all">("class");
+  const [schedBusy, setSchedBusy] = useState(false);
+  const [schedError, setSchedError] = useState("");
+  const [schedResult, setSchedResult] = useState("");
 
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [pointsModalStudent, setPointsModalStudent] = useState<StudentRecord | null>(null);
@@ -476,6 +490,46 @@ export default function SessionsPage({ archived = false }: { archived?: boolean 
     }
   }
 
+  const timetable = profile?.timetable;
+  const schedRangeDays = Math.round((parseISO(schedEnd).getTime() - parseISO(schedStart).getTime()) / 86_400_000) + 1;
+  const schedRangeOk = !isNaN(schedRangeDays) && schedRangeDays >= 1 && schedRangeDays <= MAX_SCHEDULE_RANGE_DAYS;
+  const schedDrafts = useMemo(() => {
+    if (!schedule || !schedRangeOk) return [];
+    const classIds = schedScope === "all" ? classes.map((c) => c.id) : selectedClassId ? [selectedClassId] : [];
+    return buildScheduleSessionDrafts({ schedule, timetable: timetable || {}, classIds, startDate: schedStart, endDate: schedEnd });
+  }, [schedule, timetable, classes, selectedClassId, schedScope, schedStart, schedEnd, schedRangeOk]);
+
+  function openScheduleModal() {
+    setSchedResult("");
+    setSchedError("");
+    setScheduleModalOpen(true);
+  }
+
+  async function handleScheduleGenerate() {
+    if (!schedule || schedDrafts.length === 0 || schedBusy) return;
+    setSchedBusy(true);
+    setSchedError("");
+    try {
+      const r = await createSessionsFromSchedule({
+        schedule,
+        timetable: timetable || {},
+        classIds: Array.from(new Set(schedDrafts.map((d) => d.classId))),
+        startDate: schedStart,
+        endDate: schedEnd,
+      });
+      const existing = r.skipped + r.claimed;
+      setSchedResult(
+        t("sessions.fromScheduleDone", { defaultValue: "Added {{count}} sessions.", count: r.created }) +
+          (existing > 0 ? " " + t("sessions.fromScheduleExisting", { defaultValue: "{{count}} periods already had a session, so they were left as they are.", count: existing }) : "")
+      );
+    } catch (err) {
+      console.error("Adding sessions from the schedule failed", err);
+      setSchedError(t("sessions.fromScheduleError", "Couldn't add the sessions. Please try again."));
+    } finally {
+      setSchedBusy(false);
+    }
+  }
+
   function updateWeekdayCount(index: number, value: number) {
     setWeekdayCounts((prev) => {
       const next = [...prev] as WeekdaySessionCounts;
@@ -489,6 +543,10 @@ export default function SessionsPage({ archived = false }: { archived?: boolean 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-2xl font-semibold text-navy">{t(archived ? "sessions.archiveTitle" : "sessions.title")}</h1>
         <div className={`flex flex-wrap items-center gap-3 ${archived ? "hidden" : ""}`}>
+          <button onClick={openScheduleModal} className="btn-secondary" disabled={classes.length === 0}>
+            <CalendarClock size={16} />
+            {t("sessions.fromSchedule", "Add from my schedule")}
+          </button>
           <button
             onClick={() => setBulkModalOpen(true)}
             className="btn-secondary"
@@ -799,6 +857,104 @@ export default function SessionsPage({ archived = false }: { archived?: boolean 
           </div>
         </form>
       </Modal>
+
+      <Modal
+        open={scheduleModalOpen}
+        onClose={() => setScheduleModalOpen(false)}
+        title={t("sessions.fromSchedule", "Add from my schedule")}
+      >
+        {schedResult ? (
+          <div className="space-y-4">
+            <p className="text-sm font-semibold text-green-700">{schedResult}</p>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setScheduleModalOpen(false)} className="btn-primary">
+                {t("common.close", "Close")}
+              </button>
+            </div>
+          </div>
+        ) : !schedule ? (
+          <div className="space-y-4">
+            <p className="text-sm text-cream-700">
+              {t("sessions.fromScheduleNoTimes", "The period times aren't set yet. Set them and fill in your timetable, then come back and add your sessions in one click.")}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setScheduleModalOpen(false)} className="btn-secondary">
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setScheduleModalOpen(false);
+                  setTimetableOpen(true);
+                }}
+                className="btn-primary"
+              >
+                {t("sched.myTimetable", "My timetable")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-sm text-cream-700">
+              {t("sessions.fromScheduleHint", "Creates a session for every period in your timetable between the two dates, using each day's own period times. Periods that already have a session are skipped.")}
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="label-eyebrow block mb-1.5">{t("sessions.startDate")}</label>
+                <input type="date" value={schedStart} onChange={(e) => setSchedStart(e.target.value)} className="input-field" />
+              </div>
+              <div>
+                <label className="label-eyebrow block mb-1.5">{t("sessions.endDate")}</label>
+                <input type="date" value={schedEnd} min={schedStart} onChange={(e) => setSchedEnd(e.target.value)} className="input-field" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-sm text-navy">
+                <input type="radio" name="sched-scope" checked={schedScope === "class"} onChange={() => setSchedScope("class")} />
+                {t("sessions.fromScheduleThisClass", { defaultValue: "This class only: {{name}}", name: classes.find((c) => c.id === selectedClassId)?.name || "" })}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-navy">
+                <input type="radio" name="sched-scope" checked={schedScope === "all"} onChange={() => setSchedScope("all")} />
+                {t("sessions.fromScheduleAllClasses", "All the classes in my timetable")}
+              </label>
+            </div>
+            {!schedRangeOk ? (
+              <p className="text-sm text-red-600">
+                {t("sessions.fromScheduleRange", { defaultValue: "Choose an end date on or after the start date, within {{max}} days.", max: MAX_SCHEDULE_RANGE_DAYS })}
+              </p>
+            ) : schedDrafts.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-cream-400 px-3 py-3 text-sm text-cream-700">
+                {t("sessions.fromScheduleEmpty", "Nothing in your timetable falls in these dates for this choice. Place the class in your timetable first.")}{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScheduleModalOpen(false);
+                    setTimetableOpen(true);
+                  }}
+                  className="font-bold text-gold hover:underline"
+                >
+                  {t("sched.myTimetable", "My timetable")}
+                </button>
+              </p>
+            ) : (
+              <p className="text-sm font-semibold text-navy">
+                {t("sessions.fromSchedulePreview", { defaultValue: "{{count}} sessions fall in these dates.", count: schedDrafts.length })}
+              </p>
+            )}
+            {schedError && <p className="text-sm text-red-600">{schedError}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setScheduleModalOpen(false)} className="btn-secondary">
+                {t("common.cancel")}
+              </button>
+              <button type="button" onClick={handleScheduleGenerate} disabled={schedBusy || schedDrafts.length === 0} className="btn-primary disabled:opacity-60">
+                {schedBusy ? t("common.loading") : t("sessions.generate")}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <TimetableModal open={timetableOpen} onClose={() => setTimetableOpen(false)} classes={classes} />
 
       <Modal
         open={bulkModalOpen}

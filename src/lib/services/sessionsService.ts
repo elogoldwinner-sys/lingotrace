@@ -1,8 +1,12 @@
 import { addDays, format, parseISO } from "date-fns";
-import { collection, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
+import { collection, doc, getDocs, query, updateDoc, where, writeBatch } from "firebase/firestore";
 import { db } from "../firebase";
 import { createFirestoreService } from "../firestoreService";
 import type { SessionRecord } from "../../types";
+import { buildScheduleSessionDrafts, type ScheduleSessionInput } from "../scheduleSessions";
+
+export { MAX_SCHEDULE_RANGE_DAYS, buildScheduleSessionDrafts } from "../scheduleSessions";
+export type { ScheduleSessionDraft, ScheduleSessionInput } from "../scheduleSessions";
 
 const service = createFirestoreService<SessionRecord>("sessions");
 
@@ -107,4 +111,61 @@ export async function ensurePeriodSession(classId: string, date: string, period:
     return free.id;
   }
   return service.create({ classId, date, title: `${date} (${period})`, period } as Omit<SessionRecord, "id" | "createdAt">);
+}
+
+export interface ScheduleSessionResult {
+  created: number;
+  /** Sessions made earlier without a period (bulk generation) that now belong to a period instead of being duplicated. */
+  claimed: number;
+  /** Periods that already had their session. */
+  skipped: number;
+}
+
+/**
+ * "Add from my schedule": creates the sessions the timetable calls for between two dates. Safe to run again — a period
+ * that already has its session is left alone, and a session of that day created earlier without a period is given the
+ * period rather than adding a duplicate (the same rule the "current period" card uses).
+ */
+export async function createSessionsFromSchedule(input: ScheduleSessionInput): Promise<ScheduleSessionResult> {
+  const drafts = buildScheduleSessionDrafts(input);
+  if (drafts.length === 0) return { created: 0, claimed: 0, skipped: 0 };
+
+  const existing = new Map<string, (Omit<SessionRecord, "id"> & { id: string })[]>(); // classId|date → sessions
+  for (const classId of Array.from(new Set(drafts.map((d) => d.classId)))) {
+    const snap = await getDocs(query(collection(db, "sessions"), where("classId", "==", classId)));
+    snap.docs.forEach((d) => {
+      const data = d.data() as Omit<SessionRecord, "id">;
+      if (data.date < input.startDate || data.date > input.endDate) return;
+      const key = `${classId}|${data.date}`;
+      existing.set(key, [...(existing.get(key) || []), { ...data, id: d.id }]);
+    });
+  }
+
+  const result: ScheduleSessionResult = { created: 0, claimed: 0, skipped: 0 };
+  const toCreate: Omit<SessionRecord, "id" | "createdAt">[] = [];
+  const toClaim: { id: string; period: number }[] = [];
+  for (const draft of drafts) {
+    const day = existing.get(`${draft.classId}|${draft.date}`) || [];
+    if (day.some((s) => s.period === draft.period)) {
+      result.skipped++;
+      continue;
+    }
+    const free = day.filter((s) => s.period == null).sort((a, b) => a.title.localeCompare(b.title))[0];
+    if (free) {
+      free.period = draft.period; // no longer free for the next period of this day
+      toClaim.push({ id: free.id, period: draft.period });
+      result.claimed++;
+      continue;
+    }
+    toCreate.push({ classId: draft.classId, date: draft.date, title: `${draft.date} (${draft.period})`, period: draft.period });
+    result.created++;
+  }
+
+  for (let i = 0; i < toClaim.length; i += 400) {
+    const batch = writeBatch(db);
+    toClaim.slice(i, i + 400).forEach((c) => batch.update(doc(db, "sessions", c.id), { period: c.period }));
+    await batch.commit();
+  }
+  if (toCreate.length > 0) await service.createMany(toCreate);
+  return result;
 }

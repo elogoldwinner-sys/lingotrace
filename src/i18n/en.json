@@ -266,7 +266,18 @@
     "fixedClear": "Remove default",
     "fixedBadgeSession": "this session",
     "fixedBadgeDay": "today",
-    "fixedBadgeUntil": "until changed"
+    "fixedBadgeUntil": "until changed",
+    "fromSchedule": "Add from my schedule",
+    "fromScheduleHint": "Creates a session for every period in your timetable between the two dates, using each day's own period times. Periods that already have a session are skipped.",
+    "fromScheduleThisClass": "This class only: {{name}}",
+    "fromScheduleAllClasses": "All the classes in my timetable",
+    "fromSchedulePreview": "{{count}} sessions fall in these dates.",
+    "fromScheduleEmpty": "Nothing in your timetable falls in these dates for this choice. Place the class in your timetable first.",
+    "fromScheduleRange": "Choose an end date on or after the start date, within {{max}} days.",
+    "fromScheduleNoTimes": "The period times aren't set yet. Set them and fill in your timetable, then come back and add your sessions in one click.",
+    "fromScheduleDone": "Added {{count}} sessions.",
+    "fromScheduleExisting": "{{count}} periods already had a session, so they were left as they are.",
+    "fromScheduleError": "Couldn't add the sessions. Please try again."
   },
   "notes": {
     "title": "Notes",
@@ -1355,7 +1366,12 @@
     "save": "Save schedule",
     "notLinked": "This account isn't linked to a school, so you set your own period times. To use your school's times, join your school from the prompt on the dashboard.",
     "pendingLink": "Your request to join the school is still waiting for the principal's approval. Until then you can set your own period times.",
-    "rejectedLink": "Your request to join the school was declined, so you set your own period times."
+    "rejectedLink": "Your request to join the school was declined, so you set your own period times.",
+    "dayTimesTitle": "Days with different times",
+    "dayTimesHint": "Does a day run on its own times — a shorter Thursday, for example? Give that day its own periods; every other day keeps the standard times above.",
+    "pickDay": "Choose a day…",
+    "addDayTimes": "Set different times for this day",
+    "useStandard": "Use the standard times"
   },
   "lh": {
     "title": "School letterhead",

@@ -34,7 +34,7 @@ export interface UserProfile {
   /** The teacher's weekly timetable: "<weekday>-<period index>" → class id (see lib/schedule.ts). */
   timetable?: Record<string, string>;
   /** Period times for a teacher who is not in a school (school teachers use the principal's schedule). */
-  ownSchedule?: { timezone: string; days: number[]; periods: { start: string; end: string }[] };
+  ownSchedule?: { timezone: string; days: number[]; periods: { start: string; end: string }[]; dayPeriods?: Record<string, { start: string; end: string }[]> };
   /** Older single list of saved custom reasons — only read as a fallback when `reasonPrefs` is absent. */
   customReasons?: CustomReasons;
   createdAt: number;
@@ -586,7 +586,7 @@ export interface School {
   /** The school's own certificate design; certificates teachers issue are drawn on it when it is switched on. */
   certificateTemplate?: CertificateTemplate;
   /** Period times, school days and timezone, set by the principal; teachers build their timetables on it. */
-  schedule?: { timezone: string; days: number[]; periods: { start: string; end: string }[] };
+  schedule?: { timezone: string; days: number[]; periods: { start: string; end: string }[]; dayPeriods?: Record<string, { start: string; end: string }[]> };
   createdAt: number;
 }
 

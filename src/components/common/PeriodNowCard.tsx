@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { CalendarClock, Coffee, ArrowRight, Settings2 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useSchedule } from "../../lib/useSchedule";
-import { periodState, slotKey, zonedNow } from "../../lib/schedule";
+import { periodState, periodsFor, slotKey, zonedNow } from "../../lib/schedule";
 import { ensurePeriodSession } from "../../lib/services/sessionsService";
 import TimetableModal from "./TimetableModal";
 import type { ClassRecord } from "../../types";
@@ -70,7 +70,8 @@ export default function PeriodNowCard({ classes }: { classes: ClassRecord[] }) {
   const timetable = profile?.timetable || {};
   const classOf = (index: number) => classes.find((c) => c.id === timetable[slotKey(now.weekday, index)]);
   const mins = (n: number) => Math.max(1, Math.ceil(n));
-  const timeOf = (i: number) => `${schedule.periods[i].start}–${schedule.periods[i].end}`;
+  const todayPeriods = periodsFor(schedule, now.weekday);
+  const timeOf = (i: number) => `${todayPeriods[i].start}–${todayPeriods[i].end}`;
 
   async function openAttendance(classId: string, periodNumber: number) {
     if (busy) return;
@@ -155,7 +156,7 @@ export default function PeriodNowCard({ classes }: { classes: ClassRecord[] }) {
     const next = classOf(0);
     body = (
       <p className="text-sm font-semibold text-navy-800">
-        {t("sched.before", { defaultValue: "School starts at {{time}}", time: schedule.periods[0].start })}
+        {t("sched.before", { defaultValue: "School starts at {{time}}", time: todayPeriods[0].start })}
         {next ? ` · ${t("sched.firstIs", { defaultValue: "first class: {{name}}", name: next.name })}` : ""}
       </p>
     );
