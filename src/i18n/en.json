@@ -277,7 +277,10 @@
     "fromScheduleNoTimes": "The period times aren't set yet. Set them and fill in your timetable, then come back and add your sessions in one click.",
     "fromScheduleDone": "Added {{count}} sessions.",
     "fromScheduleExisting": "{{count}} periods already had a session, so they were left as they are.",
-    "fromScheduleError": "Couldn't add the sessions. Please try again."
+    "fromScheduleError": "Couldn't add the sessions. Please try again.",
+    "showUpcoming": "Show upcoming weeks ({{count}})",
+    "hideUpcoming": "Hide upcoming weeks",
+    "fromScheduleUpcomingHint": "Weeks after this one stay hidden until you press “Show upcoming weeks”."
   },
   "notes": {
     "title": "Notes",
