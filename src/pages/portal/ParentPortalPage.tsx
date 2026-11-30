@@ -8,6 +8,7 @@ import { useTheme } from "../../contexts/ThemeContext";
 import KidParentPortalPage from "../../components/portal/KidParentPortalPage";
 import ChildSwitcher from "../../components/portal/ChildSwitcher";
 import { subscribeToStudent, getStudentOnce, setParentWhatsappForStudents } from "../../lib/services/studentsService";
+import { dismissRemovedChildNotices } from "../../lib/services/parentsService";
 import ParentWhatsappModal from "../../components/portal/ParentWhatsappModal";
 import ParentAlertsBell from "../../components/portal/ParentAlertsBell";
 import { subscribeToStudentPointsHistory } from "../../lib/services/pointsService";
@@ -528,7 +529,8 @@ export default function ParentPortalPage() {
       const now = Date.now();
       const legacySeen = !entry && readSeenRemovalNotices(parentUid).includes(studentId);
       const expired = !!entry && now - entry.firstShown > REMOVAL_NOTICE_TTL_MS;
-      if (!legacySeen && !expired && !entry?.dismissed) {
+      const savedDismissed = !!portalParent?.removedNoticeDismissed?.[studentId];
+      if (!legacySeen && !expired && !entry?.dismissed && !savedDismissed) {
         if (!entry) writeRemovalNoticeRecord(parentUid, { ...record, [studentId]: { firstShown: now } });
         setRemovalNoticeIds((prev) => (prev.includes(studentId) ? prev : [...prev, studentId]));
       }
@@ -546,6 +548,9 @@ export default function ParentPortalPage() {
         record[id] = { firstShown: record[id]?.firstShown ?? Date.now(), dismissed: true };
       }
       writeRemovalNoticeRecord(parentUid, record);
+      // Also save on the parent's account so it holds on other devices. If the
+      // write is refused (e.g. rules not updated yet) the browser memory above still applies.
+      dismissRemovedChildNotices(parentUid, removalNoticeIds).catch(() => {});
     }
     setRemovalNoticeIds([]);
   }
