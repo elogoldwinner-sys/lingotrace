@@ -559,13 +559,13 @@ export default function ParentPortalPage() {
     removalNoticeIds.length > 0 ? (
       <div
         role="status"
-        className="fixed top-3 inset-x-3 z-50 mx-auto max-w-md flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg"
+        className="fixed top-3 inset-x-3 z-50 mx-auto max-w-md flex items-center gap-3 rounded-xl border-2 border-navy-500 bg-navy-50 px-4 py-3 text-sm font-semibold text-navy-800 shadow-lg"
       >
         <span className="flex-1">{t("portal.childRemoved")}</span>
         <button
           type="button"
           onClick={dismissRemovalNotice}
-          className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700"
+          className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 font-bold text-white hover:bg-red-700"
         >
           {t("portal.childRemovedDismiss")}
         </button>
