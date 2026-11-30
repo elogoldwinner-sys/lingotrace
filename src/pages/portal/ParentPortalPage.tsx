@@ -8,6 +8,7 @@ import { useTheme } from "../../contexts/ThemeContext";
 import KidParentPortalPage from "../../components/portal/KidParentPortalPage";
 import ChildSwitcher from "../../components/portal/ChildSwitcher";
 import { subscribeToStudent, getStudentOnce, setParentWhatsappForStudents } from "../../lib/services/studentsService";
+import { dismissRemovedChildNotices } from "../../lib/services/parentsService";
 import ParentWhatsappModal from "../../components/portal/ParentWhatsappModal";
 import ParentAlertsBell from "../../components/portal/ParentAlertsBell";
 import { subscribeToStudentPointsHistory } from "../../lib/services/pointsService";
@@ -404,13 +405,32 @@ function readSeenRemovalNotices(parentUid: string): string[] {
   }
 }
 
-function markRemovalNoticeSeen(parentUid: string, studentId: string) {
+/**
+ * v2 of the removed-child notice: an in-page banner (not a window.alert).
+ * Stored per parent account, in this browser: { [studentId]: { firstShown, dismissed } }.
+ * The banner stops showing once dismissed, or REMOVAL_NOTICE_TTL_MS after it
+ * was first shown. Old "seen" ids from the alert version count as already shown.
+ */
+const REMOVAL_NOTICE_V2_KEY = "lingotrace.removedChildNoticeV2";
+const REMOVAL_NOTICE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+type RemovalNoticeRecord = Record<string, { firstShown: number; dismissed?: boolean }>;
+
+function readRemovalNoticeRecord(parentUid: string): RemovalNoticeRecord {
   try {
-    const seen = new Set(readSeenRemovalNotices(parentUid));
-    seen.add(studentId);
-    window.localStorage.setItem(`${REMOVAL_NOTICE_KEY}.${parentUid}`, JSON.stringify([...seen]));
+    const raw = window.localStorage.getItem(`${REMOVAL_NOTICE_V2_KEY}.${parentUid}`);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
-    // Storage unavailable — the notice may show again next login; nothing else to do.
+    return {};
+  }
+}
+
+function writeRemovalNoticeRecord(parentUid: string, record: RemovalNoticeRecord) {
+  try {
+    window.localStorage.setItem(`${REMOVAL_NOTICE_V2_KEY}.${parentUid}`, JSON.stringify(record));
+  } catch {
+    // Storage unavailable: the banner may show again next visit.
   }
 }
 
@@ -479,6 +499,7 @@ export default function ParentPortalPage() {
   const [classByStudent, setClassByStudent] = useState<Record<string, string>>({});
   const [ownRankings, setOwnRankings] = useState<Record<string, ClassRanking>>({});
   const [removedStudentIds, setRemovedStudentIds] = useState<string[]>([]);
+  const [removalNoticeIds, setRemovalNoticeIds] = useState<string[]>([]);
   const alertedRemovalsRef = useRef<Set<string>>(new Set());
   const [whatsappByStudent, setWhatsappByStudent] = useState<Record<string, string | undefined>>({});
   // The parent's own WhatsApp number (saved on each linked child) — drives the pop-up and the header button.
@@ -502,13 +523,54 @@ export default function ParentPortalPage() {
     if (alertedRemovalsRef.current.has(studentId)) return;
     alertedRemovalsRef.current.add(studentId);
     const parentUid = portalParent?.uid;
-    const alreadyNotified = parentUid ? readSeenRemovalNotices(parentUid).includes(studentId) : false;
-    if (!alreadyNotified) {
-      if (parentUid) markRemovalNoticeSeen(parentUid, studentId);
-      window.alert(t("portal.childRemoved"));
+    if (parentUid) {
+      const record = readRemovalNoticeRecord(parentUid);
+      const entry = record[studentId];
+      const now = Date.now();
+      const legacySeen = !entry && readSeenRemovalNotices(parentUid).includes(studentId);
+      const expired = !!entry && now - entry.firstShown > REMOVAL_NOTICE_TTL_MS;
+      const savedDismissed = !!portalParent?.removedNoticeDismissed?.[studentId];
+      if (!legacySeen && !expired && !entry?.dismissed && !savedDismissed) {
+        if (!entry) writeRemovalNoticeRecord(parentUid, { ...record, [studentId]: { firstShown: now } });
+        setRemovalNoticeIds((prev) => (prev.includes(studentId) ? prev : [...prev, studentId]));
+      }
+    } else {
+      setRemovalNoticeIds((prev) => (prev.includes(studentId) ? prev : [...prev, studentId]));
     }
     setRemovedStudentIds((prev) => [...prev, studentId]);
   }
+
+  function dismissRemovalNotice() {
+    const parentUid = portalParent?.uid;
+    if (parentUid) {
+      const record = readRemovalNoticeRecord(parentUid);
+      for (const id of removalNoticeIds) {
+        record[id] = { firstShown: record[id]?.firstShown ?? Date.now(), dismissed: true };
+      }
+      writeRemovalNoticeRecord(parentUid, record);
+      // Also save on the parent's account so it holds on other devices. If the
+      // write is refused (e.g. rules not updated yet) the browser memory above still applies.
+      dismissRemovedChildNotices(parentUid, removalNoticeIds).catch(() => {});
+    }
+    setRemovalNoticeIds([]);
+  }
+
+  const removalBanner =
+    removalNoticeIds.length > 0 ? (
+      <div
+        role="status"
+        className="fixed top-3 inset-x-3 z-50 mx-auto max-w-md flex items-center gap-3 rounded-xl border-2 border-navy-500 bg-navy-50 px-4 py-3 text-sm font-semibold text-navy-800 shadow-lg"
+      >
+        <span className="flex-1">{t("portal.childRemoved")}</span>
+        <button
+          type="button"
+          onClick={dismissRemovalNotice}
+          className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 font-bold text-white hover:bg-red-700"
+        >
+          {t("portal.childRemovedDismiss")}
+        </button>
+      </div>
+    ) : null;
 
   useEffect(() => {
     const unsubscribe = subscribeToAnnouncements(setAllAnnouncements, console.error);
@@ -677,6 +739,8 @@ export default function ParentPortalPage() {
 
   if (theme === "kid") {
     return (
+      <>
+      {removalBanner}
       <KidParentPortalPage
         studentIds={studentIds}
         currentStudentId={currentStudentId}
@@ -695,11 +759,13 @@ export default function ParentPortalPage() {
         whatsappModal={whatsappModalNode}
         alertsBell={<ParentAlertsBell parentUid={portalParent.uid} studentIds={studentIds} variant="kid" />}
       />
+      </>
     );
   }
 
   return (
     <div className="min-h-screen bg-cream">
+      {removalBanner}
       <div className="sticky top-0 z-30">
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-cream-400 bg-cream-100/95 px-3 py-3 backdrop-blur sm:px-6 sm:py-4">
         <div className="flex items-center gap-2">

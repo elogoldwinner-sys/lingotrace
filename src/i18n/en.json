@@ -373,6 +373,7 @@
     "noAttendanceYet": "No attendance recorded yet.",
     "contactWhatsapp": "Contact via WhatsApp",
     "childRemoved": "This child's record has been removed by the teacher.",
+    "childRemovedDismiss": "OK, don't show again",
     "noChildrenLinked": "No children linked to your account anymore.",
     "subjectsLabel": "Subjects",
     "generalSubject": "General",

@@ -161,6 +161,9 @@ service cloud.firestore {
         ||
         // 3) the parent's choices for instant alerts (nothing else may change)
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["alertPrefs"])
+        ||
+        // 4) the parent dismissing the "child record removed" notice (nothing else may change)
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["removedNoticeDismissed"])
       );
       allow delete: if false;
     }

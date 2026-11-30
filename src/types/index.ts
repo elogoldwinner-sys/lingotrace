@@ -96,6 +96,8 @@ export interface ParentProfile {
   role: "parent";
   studentIds: string[];
   createdAt: number;
+  /** Removed-child notices this parent dismissed: childId -> time (ms). Saved on the account so it holds across devices. */
+  removedNoticeDismissed?: Record<string, number>;
 }
 
 /**

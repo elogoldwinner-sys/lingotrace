@@ -373,6 +373,7 @@
     "noAttendanceYet": "لم يتم تسجيل أي حضور بعد.",
     "contactWhatsapp": "تواصل عبر واتساب",
     "childRemoved": "تمت إزالة سجل هذا الطالب من قبل المعلم.",
+    "childRemovedDismiss": "حسنًا، لا تُظهر مرة أخرى",
     "noChildrenLinked": "لا يوجد أطفال مرتبطون بحسابك بعد الآن.",
     "subjectsLabel": "المواد",
     "generalSubject": "عام",
