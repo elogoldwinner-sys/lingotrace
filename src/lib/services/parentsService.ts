@@ -29,7 +29,24 @@ export async function getParentProfile(uid: string): Promise<ParentProfile | nul
     role: "parent",
     studentIds,
     createdAt: (data.createdAt as number) || 0,
+    removedNoticeDismissed:
+      data.removedNoticeDismissed && typeof data.removedNoticeDismissed === "object"
+        ? (data.removedNoticeDismissed as Record<string, number>)
+        : undefined,
   };
+}
+
+/**
+ * Saves that the parent dismissed the "child record removed" notice for these
+ * children, on their own parent doc (field `removedNoticeDismissed`, additive).
+ * Dotted field paths so existing entries are never overwritten.
+ */
+export async function dismissRemovedChildNotices(parentUid: string, studentIds: string[]) {
+  if (studentIds.length === 0) return;
+  const now = Date.now();
+  const update: Record<string, number> = {};
+  for (const id of studentIds) update[`removedNoticeDismissed.${id}`] = now;
+  await updateDoc(doc(db, "parents", parentUid), update);
 }
 
 /**
