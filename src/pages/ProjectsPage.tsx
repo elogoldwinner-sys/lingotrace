@@ -217,17 +217,23 @@ export default function ProjectsPage() {
     if (!user || !gradeStudent || !gradeSubmissionRecord || !activeProject) return;
     setGrading(true);
     setPageError("");
+    // Optimistic: close the grading dialog right away instead of waiting on the Firestore round
+    // trips; the save finishes in the background, the submissions listener lands the grade, and a
+    // failure surfaces as a page error.
+    const submissionId = gradeSubmissionRecord.id;
+    const studentId = gradeStudent.id;
+    const classId = activeProject.classId;
+    setGradeStudent(null);
+    setGradeSubmissionRecord(null);
     try {
       await gradeSubmission({
-        submissionId: gradeSubmissionRecord.id,
-        studentId: gradeStudent.id,
-        classId: activeProject.classId,
+        submissionId,
+        studentId,
+        classId,
         mark: markValue,
         teacherNote: feedbackNote,
         awardedBy: user.uid,
       });
-      setGradeStudent(null);
-      setGradeSubmissionRecord(null);
     } catch (err) {
       console.error(err);
       setPageError(describeError(err, "save"));
