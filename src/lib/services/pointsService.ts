@@ -130,7 +130,12 @@ export async function awardPoints(data: {
   }
 
   // Self-healing re-evaluation: check if the new total unlocks any badges.
-  await evaluateBadgesForStudent(data.studentId, newTotal);
+  // Fire-and-forget like the parent alert above: the teacher's press must not wait on the
+  // badge check (its extra read/write round trips were most of the visible delay), and the
+  // engine can always be re-run on demand if one is ever missed.
+  void evaluateBadgesForStudent(data.studentId, newTotal).catch((err) => {
+    console.error("Badge re-check failed", err);
+  });
 
   return {
     newTotal,
