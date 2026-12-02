@@ -165,24 +165,31 @@ export default function NumberedHeadsModal({
     unlockSound();
     setSaving(true);
     setError("");
+    // Optimistic: call the next group right away instead of waiting on the Firestore round trips.
+    // The save finishes in the background; a failure shows an error without rewinding the flow.
+    // The buttons stay disabled while `saving` so a quick double-tap can't award twice.
+    const awardedTarget = target;
+    const awardedRecipients = recipients;
+    const awardedWholeGroup = wholeGroup;
+    const awardedGroupReason = groupReason;
+    onMarkSaved?.(amount);
+    advance(1);
     try {
       const base = {
-        classId: target.classId,
+        classId: awardedTarget.classId,
         amount,
         // One student: always Participation Star. Whole group: Team Player or Discipline Hero.
-        reason: (wholeGroup ? groupReason : "participationStar") as PointsReason,
+        reason: (awardedWholeGroup ? awardedGroupReason : "participationStar") as PointsReason,
         awardedBy: teacherId,
         sessionId,
       };
-      if (wholeGroup) {
-        const { undo } = await awardPointsToMany(recipients.map((m) => m.id), base);
+      if (awardedWholeGroup) {
+        const { undo } = await awardPointsToMany(awardedRecipients.map((m) => m.id), base);
         registerUndo(undo, t("undo.groupWho", { defaultValue: "{{count}} students", count: undo.length }));
       } else {
-        const { undo } = await awardPoints({ ...base, studentId: target.id });
-        registerUndo([undo], studentDisplayName(target, i18n.language));
+        const { undo } = await awardPoints({ ...base, studentId: awardedTarget.id });
+        registerUndo([undo], studentDisplayName(awardedTarget, i18n.language));
       }
-      onMarkSaved?.(amount);
-      advance(1);
     } catch {
       setError(t("numberedHeads.saveError"));
     } finally {
