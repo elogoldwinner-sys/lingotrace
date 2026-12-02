@@ -42,6 +42,7 @@ import {
 } from "../lib/services/studentsService";
 import { awardPoints, subscribeToStudentPointsHistoryAsTeacher } from "../lib/services/pointsService";
 import { usePointsUndo } from "../lib/hooks/usePointsUndo";
+import { useUndo } from "../contexts/UndoContext";
 import { subscribeToStudentAttendanceAsTeacher } from "../lib/services/attendanceService";
 import { subscribeToStudentNotesAsTeacher, deleteNote } from "../lib/services/notesService";
 import { subscribeToSessions } from "../lib/services/sessionsService";
@@ -129,6 +130,7 @@ export default function StudentsPage() {
   const { t, i18n } = useTranslation();
   const confirm = useConfirm();
   const registerUndo = usePointsUndo();
+  const { notifyError } = useUndo();
   const dn = (st: Parameters<typeof studentDisplayName>[0]) => studentDisplayName(st, i18n.language);
   const { user, profile, loading: authLoading } = useAuth();
   const { logo: schoolLogo } = useEffectiveSchoolLogo();
@@ -584,19 +586,28 @@ export default function StudentsPage() {
     if (!pointsModalStudent || !user) return;
     const customText = pointsReason === "custom" ? pointsNote.trim() : "";
     if (pointsReason === "custom" && !customText) return;
-    if (customText && rememberReason) await saveCustomReason(pointsModalStudent.classId, pointsAmount >= 0, customText);
-    const { undo } = await awardPoints({
-      studentId: pointsModalStudent.id,
-      classId: pointsModalStudent.classId,
-      amount: pointsAmount,
-      reason: pointsReason,
-      note: customText || undefined,
-      awardedBy: user.uid,
-    });
-    registerUndo([undo], dn(pointsModalStudent));
+    // Optimistic: close the modal right away instead of waiting on the Firestore round trips; the
+    // save runs in the background, the live listener lands the new total, and a failure surfaces as
+    // an error toast.
+    const target = pointsModalStudent;
     setPointsModalStudent(null);
     setPointsAmount(1);
     setPointsNote("");
+    try {
+      if (customText && rememberReason) await saveCustomReason(target.classId, pointsAmount >= 0, customText);
+      const { undo } = await awardPoints({
+        studentId: target.id,
+        classId: target.classId,
+        amount: pointsAmount,
+        reason: pointsReason,
+        note: customText || undefined,
+        awardedBy: user.uid,
+      });
+      registerUndo([undo], dn(target));
+    } catch (err) {
+      console.error("Saving the mark failed", err);
+      notifyError(t("points.saveFailed", "Couldn't save the mark. Please try again."));
+    }
   }
 
   /** Keeps the selected reason valid for the current sign of the amount — resetting to that side's first option (and clearing the custom-detail box) the moment the sign flips. */
@@ -1501,4 +1512,4 @@ export default function StudentsPage() {
       />
     </div>
   );
-}
+    }

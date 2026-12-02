@@ -304,6 +304,7 @@
     "reason": "Reason",
     "deduct": "Deduct points",
     "customPlaceholder": "Add detail…",
+    "saveFailed": "Couldn't save the mark. Please try again.",
     "reasons": {
       "participation": "Participation",
       "homework": "Homework",
@@ -373,7 +374,6 @@
     "noAttendanceYet": "No attendance recorded yet.",
     "contactWhatsapp": "Contact via WhatsApp",
     "childRemoved": "This child's record has been removed by the teacher.",
-    "childRemovedDismiss": "OK, don't show again",
     "noChildrenLinked": "No children linked to your account anymore.",
     "subjectsLabel": "Subjects",
     "generalSubject": "General",
