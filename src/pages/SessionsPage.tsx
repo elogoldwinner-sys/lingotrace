@@ -10,6 +10,7 @@ import { subscribeToClasses } from "../lib/services/classesService";
 import { subscribeToStudents } from "../lib/services/studentsService";
 import { awardPoints, awardPointsToMany } from "../lib/services/pointsService";
 import { usePointsUndo } from "../lib/hooks/usePointsUndo";
+import { useUndo } from "../contexts/UndoContext";
 import { studentDisplayName } from "../lib/studentName";
 import { createNote } from "../lib/services/notesService";
 import RichTextEditor from "../components/common/RichTextEditor";
@@ -81,6 +82,7 @@ export default function SessionsPage({ archived = false }: { archived?: boolean 
   const { t, i18n } = useTranslation();
   const confirm = useConfirm();
   const registerUndo = usePointsUndo();
+  const { notifyError } = useUndo();
   const { user, profile } = useAuth();
   const parentAlerts = useParentAlertsEnabled();
   const [classes, setClasses] = useState<ClassRecord[]>([]);
@@ -413,28 +415,36 @@ export default function SessionsPage({ archived = false }: { archived?: boolean 
     const customText = pointsReason === "custom" ? pointsNote.trim() : "";
     if (pointsReason === "custom" && !customText) return;
     unlockSound();
-    if (customText && rememberReason) await saveCustomReason(pointsModalStudent.classId, pointsAmount >= 0, customText);
+    // Optimistic: close the modal and show the reinforcement right away instead of waiting on the
+    // Firestore round trips. The save runs in the background, the live listener lands the new total,
+    // and a failure surfaces as an error toast.
+    const target = pointsModalStudent;
+    const wholeGroup = awardWholeGroup && !!target.group;
+    const recipientIds = wholeGroup ? groupRecipients(target).map((st) => st.id) : [];
     const base = {
-      classId: pointsModalStudent.classId,
+      classId: target.classId,
       amount: pointsAmount,
       reason: pointsReason,
       note: customText || undefined,
       awardedBy: user.uid,
       sessionId: activeSessionId || undefined,
     };
-    if (awardWholeGroup && pointsModalStudent.group) {
-      const { undo } = await awardPointsToMany(
-        groupRecipients(pointsModalStudent).map((st) => st.id),
-        base
-      );
-      registerUndo(undo, t("undo.groupWho", { defaultValue: "{{count}} students", count: undo.length }));
-    } else {
-      const { undo } = await awardPoints({ ...base, studentId: pointsModalStudent.id });
-      registerUndo([undo], studentDisplayName(pointsModalStudent, i18n.language));
-    }
     if (pointsAmount !== 0) setReinforcement({ id: Date.now(), amount: pointsAmount });
     setPointsModalStudent(null);
     setHighlightedId(null);
+    try {
+      if (customText && rememberReason) await saveCustomReason(target.classId, pointsAmount >= 0, customText);
+      if (wholeGroup) {
+        const { undo } = await awardPointsToMany(recipientIds, base);
+        registerUndo(undo, t("undo.groupWho", { defaultValue: "{{count}} students", count: undo.length }));
+      } else {
+        const { undo } = await awardPoints({ ...base, studentId: target.id });
+        registerUndo([undo], studentDisplayName(target, i18n.language));
+      }
+    } catch (err) {
+      console.error("Saving the mark failed", err);
+      notifyError(t("points.saveFailed", "Couldn't save the mark. Please try again."));
+    }
   }
 
   async function handleAddNote(e: React.FormEvent) {
@@ -1200,4 +1210,4 @@ export default function SessionsPage({ archived = false }: { archived?: boolean 
       </Modal>
     </div>
   );
-}
+            }
