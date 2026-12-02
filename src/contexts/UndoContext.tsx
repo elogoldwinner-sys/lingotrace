@@ -111,7 +111,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed inset-x-0 bottom-20 z-[80] flex justify-center px-3 sm:bottom-6 pointer-events-none"
+          className="fixed inset-x-0 top-28 z-[80] flex justify-center px-3 lg:top-20 pointer-events-none"
         >
           <div
             className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-2xl ${
