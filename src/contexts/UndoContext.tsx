@@ -17,6 +17,8 @@ interface UndoEntry extends UndoAction {
 interface UndoApi {
   /** Registers something the teacher can take back; shows the Undo toast. */
   push: (action: UndoAction) => void;
+  /** Shows an error toast without registering an undo entry — for a background save that failed. */
+  notifyError: (text: string) => void;
   /** Undoes the most recent action (the Ctrl/⌘ + Z shortcut does the same). */
   undoLast: () => Promise<void>;
 }
@@ -59,6 +61,11 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     [show]
   );
 
+  const notifyError = useCallback(
+    (text: string) => show({ text, tone: "error", canUndo: false }),
+    [show]
+  );
+
   const undoLast = useCallback(async () => {
     if (busy.current) return;
     const now = Date.now();
@@ -94,7 +101,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => clearTimeout(hideTimer.current), []);
 
-  const api = useMemo<UndoApi>(() => ({ push, undoLast }), [push, undoLast]);
+  const api = useMemo<UndoApi>(() => ({ push, notifyError, undoLast }), [push, notifyError, undoLast]);
   const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent);
 
   return (
@@ -133,7 +140,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const NOOP: UndoApi = { push: () => {}, undoLast: async () => {} };
+const NOOP: UndoApi = { push: () => {}, notifyError: () => {}, undoLast: async () => {} };
 
 export function useUndo(): UndoApi {
   return useContext(UndoContext) || NOOP;
