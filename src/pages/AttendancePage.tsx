@@ -184,11 +184,22 @@ export default function AttendancePage({ archived = false }: { archived?: boolea
       .sort((a, b) => b.key.localeCompare(a.key));
   }, [sessions]);
 
+  // Same display rules as the Sessions page: current and previous week stay; anything older is
+  // archived, and weeks after the current one stay hidden behind a "Show upcoming weeks" toggle
+  // instead of listing the whole term at once.
+  const currentWeekKey = formatDate(startOfWeek(new Date(), { weekStartsOn: 0 }), "yyyy-MM-dd");
   const keepFromKey = formatDate(addDays(startOfWeek(new Date(), { weekStartsOn: 0 }), -7), "yyyy-MM-dd");
   const visibleWeeks = useMemo(
-    () => weekGroups.filter((w) => (archived ? w.key < keepFromKey : w.key >= keepFromKey)),
-    [weekGroups, archived, keepFromKey]
+    () => weekGroups.filter((w) => (archived ? w.key < keepFromKey : w.key >= keepFromKey && w.key <= currentWeekKey)),
+    [weekGroups, archived, keepFromKey, currentWeekKey]
   );
+  /** Next week first, then the weeks after it. */
+  const upcomingWeeks = useMemo(
+    () => (archived ? [] : weekGroups.filter((w) => w.key > currentWeekKey).sort((a, b) => a.key.localeCompare(b.key))),
+    [weekGroups, archived, currentWeekKey]
+  );
+  const [showUpcoming, setShowUpcoming] = useState(false);
+  const shownWeeks = showUpcoming ? [...upcomingWeeks, ...visibleWeeks] : visibleWeeks;
 
   // Reset the "latest week open" default whenever the selected class
   // changes, then apply it once the first batch of weeks for that class
@@ -196,6 +207,7 @@ export default function AttendancePage({ archived = false }: { archived?: boolea
   useEffect(() => {
     defaultedClassRef.current = null;
     setExpandedWeeks(new Set());
+    setShowUpcoming(false);
   }, [selectedClassId]);
 
   useEffect(() => {
@@ -212,10 +224,11 @@ export default function AttendancePage({ archived = false }: { archived?: boolea
     if (!target || target.classId !== selectedClassId) return;
     focusedRef.current = focusSession;
     const weekKey = formatDate(startOfWeek(parseISO(target.date), { weekStartsOn: 0 }), "yyyy-MM-dd");
+    if (weekKey > currentWeekKey) setShowUpcoming(true); // a linked session in a later week must be visible
     setExpandedWeeks((prev) => new Set(prev).add(weekKey));
     setExpandedSessionId(target.id);
     window.setTimeout(() => document.getElementById(`att-session-${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
-  }, [sessions, focusSession, selectedClassId]);
+  }, [sessions, focusSession, selectedClassId, currentWeekKey]);
 
   function toggleWeek(key: string) {
     setExpandedWeeks((prev) => {
@@ -375,11 +388,27 @@ export default function AttendancePage({ archived = false }: { archived?: boolea
 
             {sessions.length === 0 ? (
               <EmptyState message={t("sessions.noSessions")} icon="📝" />
-            ) : visibleWeeks.length === 0 ? (
+            ) : visibleWeeks.length === 0 && upcomingWeeks.length === 0 ? (
               <EmptyState message={t(archived ? "sessions.archiveEmpty" : "sessions.allArchived")} icon={archived ? "🗄️" : "📝"} />
             ) : (
               <div className="space-y-3">
-                {visibleWeeks.map((week) => {
+                {upcomingWeeks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowUpcoming((v) => !v)}
+                    aria-expanded={showUpcoming}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-cream-400 bg-white px-5 py-3 text-sm font-semibold text-navy transition hover:bg-cream-300/30"
+                  >
+                    <span>
+                      {showUpcoming
+                        ? t("sessions.hideUpcoming", "Hide upcoming weeks")
+                        : t("sessions.showUpcoming", { defaultValue: "Show upcoming weeks ({{count}})", count: upcomingWeeks.length })}
+                    </span>
+                    <ChevronDown size={18} className={`text-cream-600 transition-transform ${showUpcoming ? "rotate-180" : ""}`} />
+                  </button>
+                )}
+                {shownWeeks.length === 0 && <p className="text-sm text-cream-600">{t("sessions.allArchived")}</p>}
+                {shownWeeks.map((week) => {
                   const isWeekOpen = expandedWeeks.has(week.key);
                   const weekEnd = addDays(week.weekStart, 4);
                   const weekRange = `${formatDate(week.weekStart, "MMM d")} – ${formatDate(weekEnd, "MMM d, yyyy")}`;
