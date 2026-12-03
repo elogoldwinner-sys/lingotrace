@@ -1529,5 +1529,8 @@
     "groupWho": "{{count}} students",
     "done": "Undone: {{what}}",
     "failed": "Couldn't undo that. Please try again."
+  },
+  "update": {
+    "available": "A new version is available. Tap to update."
   }
 }
