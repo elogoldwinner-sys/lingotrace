@@ -9,6 +9,7 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 import PortalRoute from "./components/auth/PortalRoute";
 import AppLayout from "./components/layout/AppLayout";
 import InstallDock from "./components/common/InstallDock";
+import UpdatePrompt from "./components/common/UpdatePrompt";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import PortalLoginPage from "./pages/PortalLoginPage";
@@ -160,6 +161,7 @@ export default function App() {
         </Routes>
         <AppIdentitySync />
         <InstallDock />
+        <UpdatePrompt />
       </BrowserRouter>
       </UndoProvider>
       </ConfirmProvider>
