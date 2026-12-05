@@ -423,6 +423,9 @@
   "linked": {
     "title": "Exams & Games",
     "assign": "Assign",
+    "classesLabel": "Classes",
+    "allClasses": "All classes",
+    "assignError": "Some classes couldn't be assigned - the failed ones are still selected. Try again.",
     "tabGatway": "GATway Exams",
     "tabPlay": "Play Games",
     "activityTitle": "Title",

@@ -423,6 +423,9 @@
   "linked": {
     "title": "الامتحانات والألعاب",
     "assign": "تعيين",
+    "classesLabel": "الصفوف",
+    "allClasses": "كل الصفوف",
+    "assignError": "تعذّر التعيين لبعض الصفوف - الصفوف التي لم تتم ما زالت محددة. حاول مرة أخرى.",
     "tabGatway": "امتحانات GATway",
     "tabPlay": "ألعاب Play",
     "activityTitle": "العنوان",
