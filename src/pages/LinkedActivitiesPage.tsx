@@ -20,6 +20,7 @@ import {
 } from "../lib/services/linkedActivityService";
 import type { ClassRecord, LinkedAssignment, StudentRecord, LinkedResult, LinkedMarkAward } from "../types";
 import { formatNoteDate } from "../lib/timestamps";
+import { classTone } from "../lib/uiColors";
 import Modal from "../components/common/Modal";
 import EmptyState from "../components/common/EmptyState";
 import Spinner from "../components/common/Spinner";
@@ -279,6 +280,8 @@ export default function LinkedActivitiesPage() {
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [assignClassIds, setAssignClassIds] = useState<string[]>([]);
+  const [createError, setCreateError] = useState(false);
   const [expandedId, setExpandedId] = useState("");
 
   useEffect(() => {
@@ -379,19 +382,29 @@ export default function LinkedActivitiesPage() {
       .filter((a) => (answerStatus.countsFor(a)?.toMark ?? 0) > 0).length;
 
   async function handleCreate() {
-    if (!user || !selectedClassId || !title.trim() || !url.trim()) return;
+    if (!user || !title.trim() || !url.trim() || assignClassIds.length === 0) return;
     setSubmitting(true);
+    setCreateError(false);
+    const doneIds: string[] = [];
     try {
-      await createLinkedAssignment({
-        classId: selectedClassId,
-        teacherId: user.uid,
-        title: title.trim(),
-        url: url.trim(),
-        source,
-      });
+      for (const classId of assignClassIds) {
+        await createLinkedAssignment({
+          classId,
+          teacherId: user.uid,
+          title: title.trim(),
+          url: url.trim(),
+          source,
+        });
+        doneIds.push(classId);
+      }
       setTitle("");
       setUrl("");
       setCreateModalOpen(false);
+    } catch (err) {
+      console.error("Failed to assign linked activity", err);
+      // Keep only the classes that failed selected, so a retry doesn't duplicate the successful ones.
+      setAssignClassIds((prev) => prev.filter((id) => !doneIds.includes(id)));
+      setCreateError(true);
     } finally {
       setSubmitting(false);
     }
@@ -406,7 +419,11 @@ export default function LinkedActivitiesPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-navy">{t("linked.title")}</h1>
         <button
-          onClick={() => setCreateModalOpen(true)}
+          onClick={() => {
+            setCreateError(false);
+            setAssignClassIds(selectedClassId ? [selectedClassId] : []);
+            setCreateModalOpen(true);
+          }}
           disabled={!selectedClassId}
           className="flex items-center gap-1.5 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-cream-100 hover:bg-navy-700 disabled:opacity-40"
         >
@@ -561,6 +578,48 @@ export default function LinkedActivitiesPage() {
       <Modal open={createModalOpen} onClose={() => setCreateModalOpen(false)} title={t("linked.assign")}>
         <div className="flex flex-col gap-3">
           <div>
+            <label className="mb-1 block text-sm font-semibold text-navy">{t("linked.classesLabel", "Classes")}</label>
+            <div className="flex flex-wrap gap-2">
+              {classes.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAssignClassIds(assignClassIds.length === classes.length ? [] : classes.map((c) => c.id))
+                  }
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                    assignClassIds.length === classes.length && classes.length > 0
+                      ? "border-navy bg-navy text-cream-100"
+                      : "border-cream-400 text-navy/70 hover:border-navy"
+                  }`}
+                >
+                  {t("linked.allClasses", "All classes")}
+                </button>
+              )}
+              {classes.map((c) => {
+                const tone = classTone(c.id, classes.map((x) => x.id));
+                const active = assignClassIds.includes(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setAssignClassIds((prev) =>
+                        prev.includes(c.id) ? prev.filter((id) => id !== c.id) : [...prev, c.id]
+                      )
+                    }
+                    className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                      active ? "border-navy bg-navy text-cream-100" : "border-cream-400 text-navy/70 hover:border-navy"
+                    }`}
+                  >
+                    <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: tone.color }} />
+                    {c.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
             <label className="mb-1 block text-sm font-semibold text-navy">{t("linked.activityTitle")}</label>
             <input
               value={title}
@@ -582,9 +641,14 @@ export default function LinkedActivitiesPage() {
               {source === "gatway" ? t("linked.examLinkHint") : t("linked.playLinkHint")}
             </p>
           </div>
+          {createError && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+              {t("linked.assignError", "Some classes couldn't be assigned - the failed ones are still selected. Try again.")}
+            </p>
+          )}
           <button
             onClick={handleCreate}
-            disabled={submitting || !title.trim() || !url.trim()}
+            disabled={submitting || !title.trim() || !url.trim() || assignClassIds.length === 0}
             className="mt-2 rounded-lg bg-navy px-4 py-2 font-semibold text-cream-100 disabled:opacity-40"
           >
             {submitting ? t("common.loading") : t("linked.assign")}
