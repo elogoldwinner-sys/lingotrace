@@ -56,15 +56,15 @@ export const LAYOUTS: Record<Orientation, Layout> = {
     h: 794,
     pt: { w: 841.89, h: 595.28 },
     name: { cx: 561.5, base: 290, maxW: 540, size: 46 },
-    title: { cx: 561.5, base: 116, maxW: 320, size: 26 },
+    title: { cx: 561.5, base: 104, maxW: 320, size: 26 },
     reason: { cx: 561.5, base: 352, maxW: 560, size: 21, pitch: 29, maxLines: 3 },
     chips: { cx: 561.5, cy: 470, h: 28, maxW: 560 },
     badges: { cx: 561.5, cy: 516, maxW: 560 },
     teacher: { cx: 420, line: 610 },
     principal: { cx: 703, line: 610 },
     stamp: { cx: 561.5, cy: 580, size: 92 },
-    date: { cx: 561.5, y: 688 },
-    brand: { cx: 561.5, cy: 724 },
+    date: { cx: 561.5, y: 670 },
+    brand: { cx: 561.5, cy: 700 },
   },
   portrait: {
     w: 794,
@@ -332,6 +332,101 @@ async function drawSignature(ctx: Ctx, cx: number, line: number, imgUrl: string 
   if (name.trim() !== role.trim()) drawText(ctx, role, { x: cx, y: line + 39, size: 14, weight: 500, color, maxW: 236 });
 }
 
+/* ─────────────── arched ribbon title (SVG textPath keeps Arabic joined) ─────────────── */
+
+const arcFontCache = new Map<string, Promise<string>>();
+
+/** True when any codepoint of `text` falls inside a CSS unicode-range list ("U+0600-06FF, U+0620"). */
+function unicodeRangeCovers(range: string | null, text: string): boolean {
+  if (!range) return true;
+  const spans = range
+    .split(",")
+    .map((s) => /^U\+([0-9A-Fa-f]{4,6})(?:-([0-9A-Fa-f]{4,6}))?$/.exec(s.trim()) || /^U\+([0-9A-Fa-f?]{4,6})$/.exec(s.trim()))
+    .filter((m): m is RegExpExecArray => !!m)
+    .map((m) => {
+      const a = parseInt(m[1].replace(/\?/g, "0"), 16);
+      const b = m[2] ? parseInt(m[2], 16) : parseInt(m[1].replace(/\?/g, "F"), 16);
+      return [a, b] as const;
+    });
+  for (const ch of text) {
+    const cp = ch.codePointAt(0)!;
+    if (spans.some(([a, b]) => cp >= a && cp <= b)) return true;
+  }
+  return false;
+}
+
+/** The Google-Fonts @font-face blocks for one family (bold, upright) with the woff2 inlined as data URIs — image-SVGs can't load external fonts. */
+function arcFontCss(family: "ar" | "en", text: string): Promise<string> {
+  let p = arcFontCache.get(family);
+  if (!p) {
+    p = (async () => {
+      const css = await (await fetch(FONTS_CSS)).text();
+      const want = family === "ar" ? "Amiri" : "Playfair Display";
+      const out: string[] = [];
+      for (const b of css.match(/@font-face\s*{[^}]*}/g) || []) {
+        if (!b.includes(`'${want}'`)) continue;
+        if (!/font-weight:\s*700\b/.test(b) || /font-style:\s*italic/.test(b)) continue;
+        const um = /unicode-range:\s*([^;]+);/.exec(b);
+        if (!unicodeRangeCovers(um ? um[1] : null, text)) continue;
+        const sm = /url\((https:[^)]+)\)\s*format\('woff2'\)/.exec(b);
+        if (!sm) continue;
+        const bytes = new Uint8Array(await (await fetch(sm[1])).arrayBuffer());
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        out.push(b.replace(sm[0], `url(data:font/woff2;base64,${btoa(bin)}) format('woff2')`));
+      }
+      return out.join("\n");
+    })();
+    arcFontCache.set(family, p);
+  }
+  return p;
+}
+
+/** Draws the certificate title arched along the top ribbon. `base` is the baseline at the arch apex. Falls back to flat text if the SVG can't load. */
+async function drawArcTitle(ctx: Ctx, text: string, color: string, z: Layout["title"]) {
+  const rtl = isRtl(text);
+  const fam = rtl ? AR : EN;
+  let size = z.size;
+  for (; size > 12; size -= 1) {
+    ctx.font = `700 ${size}px ${fam}`;
+    if (ctx.measureText(text).width <= z.maxW) break;
+  }
+  const R = 600;
+  const a = z.maxW / 2;
+  const sag = R - Math.sqrt(R * R - a * a);
+  const W = Math.ceil(z.maxW + 80);
+  const y0 = Math.ceil(size * 1.2);
+  const H = Math.ceil(y0 + sag + size * 0.45);
+  try {
+    const style = await arcFontCss(rtl ? "ar" : "en", text);
+    const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}">` +
+      `<style>${style}</style>` +
+      `<defs><path id="arc" d="M ${W / 2 - a} ${y0 + sag} A ${R} ${R} 0 0 1 ${W / 2 + a} ${y0 + sag}" fill="none"/></defs>` +
+      `<text font-family="'${rtl ? "Amiri" : "Playfair Display"}', serif" font-weight="700" font-size="${size}" fill="${color}">` +
+      `<textPath href="#arc" xlink:href="#arc" startOffset="50%" text-anchor="middle">${esc}</textPath></text></svg>`;
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    try {
+      const img = await new Promise<HTMLImageElement | null>((resolve) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => resolve(null);
+        i.src = url;
+      });
+      if (img?.naturalWidth) {
+        ctx.drawImage(img, z.cx - W / 2, z.base - y0, W, H);
+        return;
+      }
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    /* fall through to flat text */
+  }
+  drawText(ctx, text, { x: z.cx, y: z.base, size: z.size, minSize: 12, weight: 700, color, maxW: z.maxW });
+}
+
 async function drawBrand(ctx: Ctx, z: Layout["brand"]) {
   const logo = await loadCorsImage(`${import.meta.env.BASE_URL}logo-256.png`).catch(() => null);
   const text = "LingoTrace";
@@ -376,8 +471,8 @@ export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRI
 
   const color = info.textColor || DEFAULT_TEXT_COLOR;
 
-  // Certificate title — one line inside the artwork's top ribbon
-  drawText(ctx, lang.title, { x: L.title.cx, y: L.title.base, size: L.title.size, minSize: 12, weight: 700, color, maxW: L.title.maxW });
+  // Certificate title — arched along the artwork's top ribbon
+  await drawArcTitle(ctx, lang.title, color, L.title);
 
   // Student name
   drawText(ctx, name, { x: L.name.cx, y: L.name.base, size: L.name.size, minSize: 22, weight: 700, color, maxW: L.name.maxW });
