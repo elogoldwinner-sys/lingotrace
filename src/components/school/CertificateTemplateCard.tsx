@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, FileUp, Trash2 } from "lucide-react";
+import { Check, Copy, Download, FileUp, Sparkles, Trash2 } from "lucide-react";
 import Switch from "../common/Switch";
 import { uploadToCloudinary } from "../../lib/cloudinary";
 import {
@@ -15,6 +15,14 @@ import type { CertificateTemplate } from "../../types";
 
 const MAX_MB = 15;
 const A4_RATIO = 297 / 210;
+
+/**
+ * The ready-made prompt for the optional AI path: the principal downloads the standard guide, copies this prompt and
+ * gives both (plus an official school paper, for the colors and theme) to any AI image tool, then uploads the result.
+ * The rules mirror the guide: the zones LingoTrace fills in must stay empty, and no text in the image.
+ */
+const AI_PROMPT =
+  "Design a landscape A4 certificate of appreciation background for a primary school, using the attached school paper as the style reference: take its colors, theme and overall character. Formal and official-looking, but warm and friendly for young children. Flat colors, no gradients, no heavy shadows, print-friendly, high resolution. Follow these layout rules exactly, matching the attached template guide: a large completely empty cream area in the center for the student name, the reason and achievement details; a simple ribbon banner at the top center, completely empty with no text; two empty circular spaces for logos, one at the top-left and one at the top-right, each about 12 percent of the page width, plain white with a thin outline matching the theme; two clear empty strips near the bottom, left and right, for signature lines, with a small empty space between them for the school stamp, and a small empty area at the very bottom center for the date and a small platform mark; a thin elegant border around the page with small ornamental corners. Optional: one small friendly mascot (for example a round cookie with a graduation cap) in a bottom corner, no larger than one fifth of the page width. Do not write any text, letters or numbers anywhere in the image. Keep it uncluttered with generous empty space.";
 
 /**
  * Principal: put the school's own certificate design in place. The platform sets the standard (fixed zones for the
@@ -34,6 +42,8 @@ export default function CertificateTemplateCard({
   const [error, setError] = useState("");
   const [warn, setWarn] = useState("");
   const [preview, setPreview] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [showPrompt, setShowPrompt] = useState(false);
 
   const imageUrl = value?.imageUrl;
   const orientation = value?.orientation;
@@ -104,6 +114,21 @@ export default function CertificateTemplateCard({
     } catch {
       setError(t("ct.guideFailed", "Couldn't create the guide. Please try again."));
     }
+  }
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(AI_PROMPT);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = AI_PROMPT;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }
 
   async function upload(file: File | undefined) {
@@ -199,7 +224,40 @@ export default function CertificateTemplateCard({
       </div>
 
       <div className="rounded-lg border border-cream-400/70 bg-cream-100/50 p-3">
-        <p className="text-sm font-semibold text-navy">{t("ct.uploadTitle", "2. Upload your template")}</p>
+        <p className="text-sm font-semibold text-navy">{t("ct.aiTitle", "2. Generate a certificate with AI (optional)")}</p>
+        <p className="mt-0.5 text-xs text-cream-600">
+          {t("ct.aiHint", "No designer? An AI image tool can draw the design for you against the standard guide.")}
+        </p>
+        <ol className="mt-2 list-decimal space-y-1 ps-5 text-xs text-cream-600">
+          <li>{t("ct.aiStep1", "Download the standard guide (step 1).")}</li>
+          <li>{t("ct.aiStep2", "Copy the ready-made prompt below.")}</li>
+          <li>
+            {t(
+              "ct.aiStep3",
+              "Give the guide and the prompt to any AI image tool, and attach an official school paper or letterhead image so it picks up your school's colors and theme."
+            )}
+          </li>
+          <li>{t("ct.aiStep4", "Upload the result in step 3 below.")}</li>
+        </ol>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={copyPrompt} className="btn-secondary inline-flex items-center gap-1.5 py-2 text-sm">
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+            {copied ? t("ct.aiCopied", "Copied") : t("ct.aiCopy", "Copy prompt")}
+          </button>
+          <button type="button" onClick={() => setShowPrompt((v) => !v)} className="btn-secondary inline-flex items-center gap-1.5 py-2 text-sm">
+            <Sparkles size={15} />
+            {showPrompt ? t("ct.aiHide", "Hide the prompt") : t("ct.aiView", "View the prompt")}
+          </button>
+        </div>
+        {showPrompt && (
+          <pre dir="ltr" className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-cream-400/70 bg-white p-2 text-left text-[11px] leading-relaxed text-cream-600">
+            {AI_PROMPT}
+          </pre>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-cream-400/70 bg-cream-100/50 p-3">
+        <p className="text-sm font-semibold text-navy">{t("ct.uploadTitle", "3. Upload your template")}</p>
         <p className="mt-0.5 text-xs text-cream-600">
           {t("ct.uploadHint", "PNG, JPG or PDF (first page), A4, up to {{mb}} MB. Remove the guide layer before exporting.", { mb: MAX_MB })}
         </p>
