@@ -56,15 +56,15 @@ export const LAYOUTS: Record<Orientation, Layout> = {
     h: 794,
     pt: { w: 841.89, h: 595.28 },
     name: { cx: 561.5, base: 290, maxW: 540, size: 46 },
-    title: { cx: 561.5, base: 104, maxW: 320, size: 26 },
+    title: { cx: 580, base: 104, maxW: 310, size: 26 },
     reason: { cx: 561.5, base: 352, maxW: 560, size: 21, pitch: 29, maxLines: 3 },
     chips: { cx: 561.5, cy: 470, h: 28, maxW: 560 },
     badges: { cx: 561.5, cy: 516, maxW: 560 },
     teacher: { cx: 420, line: 610 },
     principal: { cx: 703, line: 610 },
     stamp: { cx: 561.5, cy: 580, size: 92 },
-    date: { cx: 561.5, y: 670 },
-    brand: { cx: 561.5, cy: 700 },
+    date: { cx: 561.5, y: 692 },
+    brand: { cx: 561.5, cy: 718 },
   },
   portrait: {
     w: 794,
@@ -382,16 +382,17 @@ function arcFontCss(family: "ar" | "en", text: string): Promise<string> {
   return p;
 }
 
-/** Draws the certificate title arched along the top ribbon. `base` is the baseline at the arch apex. Falls back to flat text if the SVG can't load. */
+/** Draws the certificate title arched along the top ribbon. `base` is the baseline at the arch apex, which sits at the ribbon's own apex (z.cx). Falls back to flat text if the SVG can't load. */
 async function drawArcTitle(ctx: Ctx, text: string, color: string, z: Layout["title"]) {
   const rtl = isRtl(text);
   const fam = rtl ? AR : EN;
-  let size = z.size;
+  // Arabic is drawn larger so the short title spans enough of the arc to read as curved; English shrinks to fit the ribbon.
+  let size = rtl ? Math.round(z.size * 1.3) : z.size;
   for (; size > 12; size -= 1) {
     ctx.font = `700 ${size}px ${fam}`;
     if (ctx.measureText(text).width <= z.maxW) break;
   }
-  const R = 600;
+  const R = 500;
   const a = z.maxW / 2;
   const sag = R - Math.sqrt(R * R - a * a);
   const W = Math.ceil(z.maxW + 80);
