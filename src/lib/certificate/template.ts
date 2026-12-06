@@ -53,15 +53,15 @@ export const LAYOUTS: Record<Orientation, Layout> = {
     w: 1123,
     h: 794,
     pt: { w: 841.89, h: 595.28 },
-    name: { cx: 561.5, base: 318, maxW: 780, size: 46 },
-    reason: { cx: 561.5, base: 385, maxW: 720, size: 21, pitch: 29, maxLines: 3 },
-    chips: { cx: 561.5, cy: 492, h: 28, maxW: 700 },
-    badges: { cx: 561.5, cy: 538, maxW: 700 },
-    teacher: { cx: 215, line: 676 },
-    principal: { cx: 908, line: 676 },
-    stamp: { cx: 561.5, cy: 628, size: 108 },
-    date: { cx: 561.5, y: 722 },
-    brand: { cx: 561.5, cy: 756 },
+    name: { cx: 561.5, base: 290, maxW: 540, size: 46 },
+    reason: { cx: 561.5, base: 352, maxW: 560, size: 21, pitch: 29, maxLines: 3 },
+    chips: { cx: 561.5, cy: 470, h: 28, maxW: 560 },
+    badges: { cx: 561.5, cy: 516, maxW: 560 },
+    teacher: { cx: 420, line: 610 },
+    principal: { cx: 703, line: 610 },
+    stamp: { cx: 561.5, cy: 580, size: 92 },
+    date: { cx: 561.5, y: 688 },
+    brand: { cx: 561.5, cy: 724 },
   },
   portrait: {
     w: 794,
@@ -324,7 +324,8 @@ async function drawSignature(ctx: Ctx, cx: number, line: number, imgUrl: string 
   ctx.lineTo(cx + 118, line);
   ctx.stroke();
   drawText(ctx, name, { x: cx, y: line + 20, size: 16, minSize: 11, weight: 700, color, maxW: 236 });
-  drawText(ctx, role, { x: cx, y: line + 39, size: 14, weight: 500, color, maxW: 236 });
+  // The preview (and some schools) pass the role label as the name; don't print the same line twice.
+  if (name.trim() !== role.trim()) drawText(ctx, role, { x: cx, y: line + 39, size: 14, weight: 500, color, maxW: 236 });
 }
 
 async function drawBrand(ctx: Ctx, z: Layout["brand"]) {
