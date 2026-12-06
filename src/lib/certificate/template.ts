@@ -593,7 +593,7 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
   const landscape = orientation === "landscape";
   const top = landscape ? 54 : 120;
   drawText(ctx, "دليل قالب الشهادة القياسي", { x: L.w / 2, y: top, size: landscape ? 26 : 30, family: "ar", color: NAVY, weight: 700 });
-  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + 22, size: landscape ? 13 : 15, family: "en", color: MUTED, italic: true });
+  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + (landscape ? 32 : 38), size: landscape ? 13 : 15, family: "en", color: MUTED, italic: true });
   const notes = [
     ["Design your own artwork on this A4 page and keep the coloured boxes free of text and busy graphics.", "صمّم القالب بحرّية على صفحة A4 هذه، واترك المربعات الملوّنة خالية من النصوص والرسومات المزدحمة."],
     ["Put your school name, logo and any \"awarded to\" wording around the title and Student name boxes.", "ضع اسم المدرسة والشعار وعبارة «تُمنح إلى» حول مربعي العنوان واسم الطالب."],
