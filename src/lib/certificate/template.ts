@@ -38,6 +38,8 @@ interface Layout {
   /** Page size in PDF points. */
   pt: { w: number; h: number };
   name: { cx: number; base: number; maxW: number; size: number };
+  /** Certificate title (e.g. شهادة تقدير), drawn as one line inside the artwork's top ribbon. */
+  title: { cx: number; base: number; maxW: number; size: number };
   reason: { cx: number; base: number; maxW: number; size: number; pitch: number; maxLines: number };
   chips: { cx: number; cy: number; h: number; maxW: number };
   badges: { cx: number; cy: number; maxW: number };
@@ -54,6 +56,7 @@ export const LAYOUTS: Record<Orientation, Layout> = {
     h: 794,
     pt: { w: 841.89, h: 595.28 },
     name: { cx: 561.5, base: 290, maxW: 540, size: 46 },
+    title: { cx: 561.5, base: 116, maxW: 320, size: 26 },
     reason: { cx: 561.5, base: 352, maxW: 560, size: 21, pitch: 29, maxLines: 3 },
     chips: { cx: 561.5, cy: 470, h: 28, maxW: 560 },
     badges: { cx: 561.5, cy: 516, maxW: 560 },
@@ -68,6 +71,7 @@ export const LAYOUTS: Record<Orientation, Layout> = {
     h: 1123,
     pt: { w: 595.28, h: 841.89 },
     name: { cx: 397, base: 470, maxW: 600, size: 42 },
+    title: { cx: 397, base: 405, maxW: 500, size: 26 },
     reason: { cx: 397, base: 540, maxW: 560, size: 20, pitch: 28, maxLines: 3 },
     chips: { cx: 397, cy: 650, h: 28, maxW: 560 },
     badges: { cx: 397, cy: 698, maxW: 560 },
@@ -94,8 +98,8 @@ const FONTS_CSS =
   "https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Playfair+Display:ital,wght@0,500;0,700;1,400&display=swap";
 
 const LABELS = {
-  ar: { points: "نقطة", rank: (r: number, n: number) => `الترتيب ${r} من ${n}`, badges: "الأوسمة:", teacher: "معلم المادة", principal: "مدير المدرسة" },
-  en: { points: "Points", rank: (r: number, n: number) => `Class Rank ${r} of ${n}`, badges: "Badges:", teacher: "Subject Teacher", principal: "School Principal" },
+  ar: { title: "شهادة تقدير", points: "نقطة", rank: (r: number, n: number) => `الترتيب ${r} من ${n}`, badges: "الأوسمة:", teacher: "معلم المادة", principal: "مدير المدرسة" },
+  en: { title: "CERTIFICATE OF APPRECIATION", points: "Points", rank: (r: number, n: number) => `Class Rank ${r} of ${n}`, badges: "Badges:", teacher: "Subject Teacher", principal: "School Principal" },
 } as const;
 
 /* ───────────────────────────── image + font loading ───────────────────────────── */
@@ -356,7 +360,7 @@ export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRI
   const reason = data.reason.replace(/\s+/g, " ").trim();
   const [art] = await Promise.all([
     loadCorsImage(info.templateURL),
-    loadFonts(`${name} ${reason} ${info.teacherName} ${info.principalName} ${data.badges.map((b) => b.name).join(" ")} 0123456789`),
+    loadFonts(`${lang.title} ${name} ${reason} ${info.teacherName} ${info.principalName} ${data.badges.map((b) => b.name).join(" ")} 0123456789`),
   ]);
 
   const canvas = document.createElement("canvas");
@@ -371,6 +375,9 @@ export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRI
   ctx.drawImage(art, 0, 0, L.w, L.h); // stretched to A4; the settings card warns when the proportions are off
 
   const color = info.textColor || DEFAULT_TEXT_COLOR;
+
+  // Certificate title — one line inside the artwork's top ribbon
+  drawText(ctx, lang.title, { x: L.title.cx, y: L.title.base, size: L.title.size, minSize: 12, weight: 700, color, maxW: L.title.maxW });
 
   // Student name
   drawText(ctx, name, { x: L.name.cx, y: L.name.base, size: L.name.size, minSize: 22, weight: 700, color, maxW: L.name.maxW });
@@ -463,6 +470,7 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
     }
   };
   const z = L;
+  box(z.title.cx, z.title.base - 28, z.title.maxW, 40, "Certificate title", "عنوان الشهادة", "#0E7490");
   box(z.name.cx, z.name.base - 50, z.name.maxW, 66, "Student name", "اسم الطالب", "#0D3F7B");
   box(z.reason.cx, z.reason.base - 24, z.reason.maxW, z.reason.pitch * 2 + 34, "Reason for the certificate (up to 3 lines)", "سبب منح الشهادة (حتى ٣ أسطر)", "#2F7D6B");
   box(z.chips.cx, z.chips.cy - z.chips.h / 2 - 4, z.chips.maxW, z.chips.h + 8, "Points · Class rank", "النقاط · الترتيب", "#B8860B");
@@ -484,20 +492,21 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
   box(z.brand.cx, z.brand.cy - 14, 140, 28, "", "", "#475569");
   drawText(ctx, "LingoTrace logo", { x: z.brand.cx, y: z.brand.cy + 4, size: 12, family: "en", color: "#475569", weight: 500 });
 
-  // Heading + rules, in the free area at the top
+  // Heading + rules — landscape keeps them between the title and name boxes
   ctx.setLineDash([]);
-  const top = orientation === "landscape" ? 90 : 120;
-  drawText(ctx, "دليل قالب الشهادة القياسي", { x: L.w / 2, y: top, size: 30, family: "ar", color: NAVY, weight: 700 });
-  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + 28, size: 15, family: "en", color: MUTED, italic: true });
+  const landscape = orientation === "landscape";
+  const top = landscape ? 54 : 120;
+  drawText(ctx, "دليل قالب الشهادة القياسي", { x: L.w / 2, y: top, size: landscape ? 26 : 30, family: "ar", color: NAVY, weight: 700 });
+  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + 22, size: landscape ? 13 : 15, family: "en", color: MUTED, italic: true });
   const notes = [
     ["Design your own artwork on this A4 page and keep the coloured boxes free of text and busy graphics.", "صمّم القالب بحرّية على صفحة A4 هذه، واترك المربعات الملوّنة خالية من النصوص والرسومات المزدحمة."],
-    ["Put your title, school name, logo and any \"awarded to\" wording in the area above the Student name box.", "ضع العنوان واسم المدرسة والشعار وعبارة «تُمنح إلى» في المساحة أعلى مربع اسم الطالب."],
+    ["Put your school name, logo and any \"awarded to\" wording around the title and Student name boxes.", "ضع اسم المدرسة والشعار وعبارة «تُمنح إلى» حول مربعي العنوان واسم الطالب."],
     ["Export as PNG, JPG or PDF (first page), then remove this guide layer before uploading.", "صدّر الملف PNG أو JPG أو PDF (الصفحة الأولى)، واحذف طبقة هذا الدليل قبل الرفع."],
   ];
   notes.forEach(([en, ar], i) => {
-    const y = top + 62 + i * 40;
-    drawText(ctx, ar, { x: L.w / 2, y, size: 14, family: "ar", color: INK_SOFT, maxW: L.w - 160 });
-    drawText(ctx, en, { x: L.w / 2, y: y + 18, size: 11.5, family: "en", color: MUTED, maxW: L.w - 160 });
+    const y = landscape ? 150 + i * 30 : top + 62 + i * 40;
+    drawText(ctx, ar, { x: L.w / 2, y, size: landscape ? 12 : 14, family: "ar", color: INK_SOFT, maxW: L.w - 160 });
+    drawText(ctx, en, { x: L.w / 2, y: y + (landscape ? 14 : 18), size: landscape ? 10 : 11.5, family: "en", color: MUTED, maxW: L.w - 160 });
   });
   return canvas;
 }
