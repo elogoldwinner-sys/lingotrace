@@ -588,12 +588,13 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
   box(z.brand.cx, z.brand.cy - 14, 140, 28, "", "", "#475569");
   drawText(ctx, "LingoTrace logo", { x: z.brand.cx, y: z.brand.cy + 4, size: 12, family: "en", color: "#475569", weight: 500 });
 
-  // Heading + rules — landscape keeps them between the title and name boxes
+  // Heading + rules — landscape keeps them above the title box (zone top = title.base - 28 = 76): compact sizes so the
+  // subtitle clears both the heading above it and the title box below it.
   ctx.setLineDash([]);
   const landscape = orientation === "landscape";
-  const top = landscape ? 54 : 120;
-  drawText(ctx, "دليل قالب الشهادة القياسي", { x: L.w / 2, y: top, size: landscape ? 26 : 30, family: "ar", color: NAVY, weight: 700 });
-  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + (landscape ? 32 : 38), size: landscape ? 13 : 15, family: "en", color: MUTED, italic: true });
+  const top = landscape ? 50 : 120;
+  drawText(ctx, "دليل قالب الشهادة القياسي", { x: L.w / 2, y: top, size: landscape ? 22 : 30, family: "ar", color: NAVY, weight: 700 });
+  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + (landscape ? 18 : 38), size: landscape ? 11.5 : 15, family: "en", color: MUTED, italic: true });
   const notes = [
     ["Design your own artwork on this A4 page and keep the coloured boxes free of text and busy graphics.", "صمّم القالب بحرّية على صفحة A4 هذه، واترك المربعات الملوّنة خالية من النصوص والرسومات المزدحمة."],
     ["Put your school name, logo and any \"awarded to\" wording around the title and Student name boxes.", "ضع اسم المدرسة والشعار وعبارة «تُمنح إلى» حول مربعي العنوان واسم الطالب."],
