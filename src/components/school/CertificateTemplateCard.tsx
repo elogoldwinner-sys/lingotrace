@@ -172,7 +172,7 @@ export default function CertificateTemplateCard({
         imageUrl: url,
         sourceUrl: result.secure_url,
         orientation: o,
-        ...(o === "landscape" ? { layoutVersion: 2 as const } : {}),
+        ...(o === "landscape" ? { layoutVersion: 3 as const } : {}),
         enabled: true,
         labelLang: value?.labelLang ?? "ar",
         textColor: value?.textColor ?? DEFAULT_TEXT_COLOR,
