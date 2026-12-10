@@ -26,6 +26,8 @@ export interface TemplateRenderData {
   badges: CertificateBadge[];
   /** When it was issued (ms). */
   issuedAt: number;
+  /** The school logo uploaded in the admin/teacher settings, drawn in the artwork's top-right circle; nothing is drawn when absent. */
+  logoUrl?: string;
   info: TemplateCertificateInfo;
 }
 
@@ -46,6 +48,8 @@ interface Layout {
   teacher: { cx: number; line: number };
   principal: { cx: number; line: number };
   stamp: { cx: number; cy: number; size: number };
+  /** School logo: fits inside the artwork's empty top-right circle (the guide marks it). */
+  logo: { cx: number; cy: number; maxW: number; maxH: number };
   date: { cx: number; y: number };
   brand: { cx: number; cy: number };
 }
@@ -56,13 +60,14 @@ export const LAYOUTS: Record<Orientation, Layout> = {
     h: 794,
     pt: { w: 841.89, h: 595.28 },
     name: { cx: 561.5, base: 290, maxW: 540, size: 46 },
-    title: { cx: 580, base: 104, maxW: 310, size: 26 },
+    title: { cx: 580, base: 104, maxW: 310, size: 30 },
     reason: { cx: 561.5, base: 352, maxW: 560, size: 21, pitch: 29, maxLines: 3 },
     chips: { cx: 561.5, cy: 470, h: 28, maxW: 560 },
     badges: { cx: 561.5, cy: 516, maxW: 560 },
     teacher: { cx: 420, line: 610 },
     principal: { cx: 703, line: 610 },
     stamp: { cx: 561.5, cy: 580, size: 92 },
+    logo: { cx: 1004, cy: 92, maxW: 132, maxH: 104 },
     date: { cx: 561.5, y: 692 },
     brand: { cx: 561.5, cy: 718 },
   },
@@ -71,13 +76,14 @@ export const LAYOUTS: Record<Orientation, Layout> = {
     h: 1123,
     pt: { w: 595.28, h: 841.89 },
     name: { cx: 397, base: 470, maxW: 600, size: 42 },
-    title: { cx: 397, base: 405, maxW: 500, size: 26 },
+    title: { cx: 397, base: 405, maxW: 500, size: 30 },
     reason: { cx: 397, base: 540, maxW: 560, size: 20, pitch: 28, maxLines: 3 },
     chips: { cx: 397, cy: 650, h: 28, maxW: 560 },
     badges: { cx: 397, cy: 698, maxW: 560 },
     teacher: { cx: 165, line: 992 },
     principal: { cx: 629, line: 992 },
     stamp: { cx: 397, cy: 932, size: 108 },
+    logo: { cx: 676, cy: 82, maxW: 110, maxH: 96 },
     date: { cx: 397, y: 1038 },
     brand: { cx: 397, cy: 1082 },
   },
@@ -472,6 +478,12 @@ export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRI
 
   const color = info.textColor || DEFAULT_TEXT_COLOR;
 
+  // School logo (uploaded in the school/teacher settings) — drawn inside the artwork's empty top-right circle; nothing when absent.
+  if (data.logoUrl) {
+    const logo = await loadLogoImage(data.logoUrl);
+    if (logo?.naturalWidth) drawImageFit(ctx, logo, L.logo.cx, L.logo.cy, L.logo.maxW, L.logo.maxH);
+  }
+
   // Certificate title — arched along the artwork's top ribbon
   await drawArcTitle(ctx, lang.title, color, L.title);
 
@@ -563,6 +575,10 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
     if (fits) {
       drawText(ctx, en, { x: cx - 8, y, size: 13, family: "en", color: hue, align: "right", weight: 500 });
       drawText(ctx, ar, { x: cx + 8, y, size: 15, family: "ar", color: hue, align: "left", weight: 700 });
+    } else if (en || ar) {
+      // narrow zone (the school logo): the two labels stack inside the box
+      drawText(ctx, en, { x: cx, y: top + h / 2 - 3, size: 11, family: "en", color: hue, weight: 500, maxW: w - 12 });
+      drawText(ctx, ar, { x: cx, y: top + h / 2 + 15, size: 13, family: "ar", color: hue, weight: 700, maxW: w - 12 });
     }
   };
   const z = L;
@@ -571,6 +587,7 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
   box(z.reason.cx, z.reason.base - 24, z.reason.maxW, z.reason.pitch * 2 + 34, "Reason for the certificate (up to 3 lines)", "سبب منح الشهادة (حتى ٣ أسطر)", "#2F7D6B");
   box(z.chips.cx, z.chips.cy - z.chips.h / 2 - 4, z.chips.maxW, z.chips.h + 8, "Points · Class rank", "النقاط · الترتيب", "#B8860B");
   box(z.badges.cx, z.badges.cy - 16, z.badges.maxW, 32, "Badges", "الأوسمة", "#8A4FB3");
+  box(z.logo.cx, z.logo.cy - z.logo.maxH / 2, z.logo.maxW, z.logo.maxH, "School logo", "شعار المدرسة", "#0F766E");
   for (const [slot, en, ar] of [
     [z.teacher, "Subject teacher signature", "توقيع معلم المادة"],
     [z.principal, "Principal signature", "توقيع مدير المدرسة"],
@@ -588,12 +605,13 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
   box(z.brand.cx, z.brand.cy - 14, 140, 28, "", "", "#475569");
   drawText(ctx, "LingoTrace logo", { x: z.brand.cx, y: z.brand.cy + 4, size: 12, family: "en", color: "#475569", weight: 500 });
 
-  // Heading + rules — landscape keeps them between the title and name boxes
+  // Heading + rules — landscape keeps them above the title box (zone top = title.base - 28 = 76): compact sizes so the
+  // subtitle clears both the heading above it and the title box below it.
   ctx.setLineDash([]);
   const landscape = orientation === "landscape";
-  const top = landscape ? 54 : 120;
-  drawText(ctx, "دليل قالب الشهادة القياسي", { x: L.w / 2, y: top, size: landscape ? 26 : 30, family: "ar", color: NAVY, weight: 700 });
-  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + 22, size: landscape ? 13 : 15, family: "en", color: MUTED, italic: true });
+  const top = landscape ? 50 : 120;
+  drawText(ctx, "دليل قالب الشهادة القياسي", { x: L.w / 2, y: top, size: landscape ? 22 : 30, family: "ar", color: NAVY, weight: 700 });
+  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + (landscape ? 18 : 38), size: landscape ? 11.5 : 15, family: "en", color: MUTED, italic: true });
   const notes = [
     ["Design your own artwork on this A4 page and keep the coloured boxes free of text and busy graphics.", "صمّم القالب بحرّية على صفحة A4 هذه، واترك المربعات الملوّنة خالية من النصوص والرسومات المزدحمة."],
     ["Put your school name, logo and any \"awarded to\" wording around the title and Student name boxes.", "ضع اسم المدرسة والشعار وعبارة «تُمنح إلى» حول مربعي العنوان واسم الطالب."],
