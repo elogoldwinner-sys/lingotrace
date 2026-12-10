@@ -120,9 +120,14 @@ export function toRenderData(c: {
   template?: TemplateCertificateInfo;
   /** When it was issued; today for a certificate that is only being downloaded. */
   createdAt?: unknown;
+  /** Signature-line names for the playful design, copied onto the record at issue time. */
+  teacherName?: string;
+  principalName?: string;
 }, logoUrl?: string): CertificateRenderData {
   return {
     logoUrl,
+    teacherName: c.teacherName,
+    principalName: c.principalName,
     template: c.style === "template" && c.template ? { info: c.template, issuedAt: toMillis(c.createdAt) || Date.now() } : undefined,
     studentName: c.studentName,
     reason: c.reason,
