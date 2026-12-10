@@ -594,3 +594,51 @@ export async function buildPlayfulCertificatePdf(data: PlayfulRenderData): Promi
     title: data.studentName.trim() || "Certificate",
   });
 }
+
+/**
+ * The ready-made school template: the playful design's artwork with every zone LingoTrace stamps data into left
+ * completely empty (landscape; zones = LAYOUTS.landscape in template.ts). Principals can upload it as it is, or give it
+ * to a designer / AI tool as the starting point. Nothing is drawn inside the title ribbon, name, reason, points, badges,
+ * signature, stamp, date or logo zones except the plain empty ribbon and the empty logo circle.
+ */
+export async function renderTemplateArtCanvas(scale = PRINT_SCALE): Promise<HTMLCanvasElement> {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(W * scale);
+  canvas.height = Math.round(H * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(scale, scale);
+  ctx.fillStyle = CREAM;
+  ctx.fillRect(0, 0, W, H);
+  drawFrame(ctx);
+  drawBunting(ctx, 80, 84, 400, 68, 30);
+  drawBunting(ctx, 760, 68, 900, 84, 20);
+
+  const sparkles: [number, number, number][] = [[300, 150, 6], [96, 470, 6], [860, 560, 5], [250, 730, 6], [1052, 560, 7], [70, 100, 6]];
+  for (const [x, y, r] of sparkles) sparkle(ctx, x, y, r, GOLD_SOFT);
+
+  // Empty title ribbon (the zone for "Certificate of Appreciation").
+  roundedRect(ctx, 410, 58, 340, 66, 14);
+  ctx.fillStyle = "#FFF3CC";
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = GOLD;
+  ctx.stroke();
+
+  // Empty circle for the school logo (top right).
+  ctx.beginPath();
+  ctx.arc(1004, 92, 62, 0, Math.PI * 2);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = GOLD;
+  ctx.stroke();
+
+  // Mascots sit in the side margins, outside every data zone.
+  drawLetter(ctx, "A", 140, 250, 150, -0.05);
+  drawCookie(ctx, 205, 330, 40, { cap: true });
+  drawLetter(ctx, "B", 985, 350, 150, 0.04);
+  drawCookie(ctx, 1000, 450, 38, { wave: true });
+  drawLetter(ctx, "C", 152, H - 108, 140, -0.03);
+  drawCookie(ctx, W - 152, H - 132, 40, { wave: true });
+  return canvas;
+}
