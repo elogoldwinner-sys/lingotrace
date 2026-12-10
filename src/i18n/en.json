@@ -661,6 +661,7 @@
     "aiView": "View the prompt",
     "aiHide": "Hide the prompt",
     "uploadTitle": "3. Upload your template",
+    "landscapeVersionHint": "New landscape uploads use the current A4 guide. Existing templates and issued certificates keep their original layout.",
     "uploadHint": "PNG, JPG or PDF (first page), A4, up to {{mb}} MB. Remove the guide layer before exporting.",
     "upload": "Upload template",
     "replace": "Replace template",
