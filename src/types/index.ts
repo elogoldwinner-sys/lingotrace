@@ -506,8 +506,8 @@ export interface ClassRanking {
  */
 /** A certificate design the school made itself (A4 picture or the first page of a PDF). LingoTrace fills in the data. */
 export interface CertificateTemplate {
-  /** Missing means the original layout. Only uploads using the new landscape guide get version 2. */
-  layoutVersion?: 2;
+  /** Missing means the original layout. Version 3 follows the latest landscape guide. */
+  layoutVersion?: 2 | 3;
   /** The page as an image, ready to draw (made from the uploaded PNG / JPG / PDF). */
   imageUrl: string;
   /** What was uploaded, kept so the principal can open it. */
