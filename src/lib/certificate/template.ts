@@ -575,6 +575,10 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
     if (fits) {
       drawText(ctx, en, { x: cx - 8, y, size: 13, family: "en", color: hue, align: "right", weight: 500 });
       drawText(ctx, ar, { x: cx + 8, y, size: 15, family: "ar", color: hue, align: "left", weight: 700 });
+    } else if (en || ar) {
+      // narrow zone (the school logo): the two labels stack inside the box
+      drawText(ctx, en, { x: cx, y: top + h / 2 - 3, size: 11, family: "en", color: hue, weight: 500, maxW: w - 12 });
+      drawText(ctx, ar, { x: cx, y: top + h / 2 + 15, size: 13, family: "ar", color: hue, weight: 700, maxW: w - 12 });
     }
   };
   const z = L;
