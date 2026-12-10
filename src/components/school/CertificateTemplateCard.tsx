@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useEffectiveSchoolLogo } from "../../contexts/SchoolContext";
 import { Check, Copy, Download, FileUp, Sparkles, Trash2 } from "lucide-react";
 import Switch from "../common/Switch";
 import { uploadToCloudinary } from "../../lib/cloudinary";
@@ -22,7 +23,7 @@ const A4_RATIO = 297 / 210;
  * The rules mirror the guide: the zones LingoTrace fills in must stay empty, and no text in the image.
  */
 const AI_PROMPT =
-  "Design a landscape A4 certificate of appreciation background for a primary school, using the attached school paper as the style reference: take its colors, theme and overall character. Formal and official-looking, but warm and friendly for young children. Flat colors, no gradients, no heavy shadows, print-friendly, high resolution. Follow these layout rules exactly, matching the attached template guide: a large completely empty cream area in the center for the student name, the reason and achievement details; a simple ribbon banner at the top center, completely empty with no text; two empty circular spaces for logos, one at the top-left and one at the top-right, each about 12 percent of the page width, plain white with a thin outline matching the theme; two clear empty strips near the bottom, left and right, for signature lines, with a small empty space between them for the school stamp, and a small empty area at the very bottom center for the date and a small platform mark; a thin elegant border around the page with small ornamental corners. Optional: one small friendly mascot (for example a round cookie with a graduation cap) in a bottom corner, no larger than one fifth of the page width. Do not write any text, letters or numbers anywhere in the image. Keep it uncluttered with generous empty space.";
+  "Design a landscape A4 certificate of appreciation background for a primary school, using the attached school paper as the style reference: take its colors, theme and overall character. Formal and official-looking, but warm and friendly for young children. Flat colors, no gradients, no heavy shadows, print-friendly, high resolution. Follow these layout rules exactly, matching the attached template guide: a large completely empty cream area in the center for the student name, the reason and achievement details; a simple ribbon banner at the top center, completely empty with no text; an empty circular space for the school logo at the top right, about 12 percent of the page width, plain white with a thin outline matching the theme; two clear empty strips near the bottom, left and right, for signature lines, with a small empty space between them for the school stamp, and a small empty area at the very bottom center for the date and a small platform mark; a thin elegant border around the page with small ornamental corners. Optional: one small friendly mascot (for example a round cookie with a graduation cap) in a bottom corner, no larger than one fifth of the page width. Do not write any text, letters or numbers anywhere in the image. Keep it uncluttered with generous empty space.";
 
 /**
  * Principal: put the school's own certificate design in place. The platform sets the standard (fixed zones for the
@@ -38,6 +39,7 @@ export default function CertificateTemplateCard({
   onSave: (next: CertificateTemplate | null) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const { logo: schoolLogo } = useEffectiveSchoolLogo();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [warn, setWarn] = useState("");
@@ -72,6 +74,7 @@ export default function CertificateTemplateCard({
               { icon: "📚", name: ar ? "قارئ نشيط" : "Bookworm" },
             ],
             issuedAt: Date.now(),
+            logoUrl: schoolLogo || undefined,
             info: {
               templateURL: imageUrl,
               orientation,
@@ -101,7 +104,7 @@ export default function CertificateTemplateCard({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [imageUrl, orientation, labelLang, textColor, t]);
+  }, [imageUrl, orientation, labelLang, textColor, schoolLogo, t]);
 
   async function guide(o: Orientation) {
     setError("");
