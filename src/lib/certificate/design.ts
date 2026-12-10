@@ -33,14 +33,14 @@ const PT = { w: 841.89, h: 595.28 };
 const PRINT_SCALE = 3.125;
 
 // Palette sampled from the owner's design.
-const CREAM = "#FFFAEC";
+const CREAM = "#FFFFFF"; // white paper saves printer ink
 const GREEN = "#1F5C40";
 const GREEN_MID = "#3E8E6A";
 const GREEN_DARK = "#17452F";
 const GOLD = "#C9A227";
 const GOLD_SOFT = "#E3B93B";
 const GOLD_DARK = "#9C7A14";
-const CHIP_FILL = "#FFF6DC";
+const CHIP_FILL = "#FFFFFF";
 const COOKIE = "#EBB264";
 const COOKIE_EDGE = "#B9792F";
 const CHIP = "#7A4A21";
@@ -593,53 +593,4 @@ export async function buildPlayfulCertificatePdf(data: PlayfulRenderData): Promi
     heightPt: PT.h,
     title: data.studentName.trim() || "Certificate",
   });
-}
-
-/**
- * The ready-made school template: the playful design's artwork with every zone LingoTrace stamps data into left
- * completely empty (landscape; zones = LAYOUTS.landscape in template.ts). Principals can upload it as it is, or give it
- * to a designer / AI tool as the starting point. Nothing is drawn inside the title ribbon, name, reason, points, badges,
- * signature, stamp, date or logo zones except the plain empty ribbon and the empty logo circle.
- */
-export async function renderTemplateArtCanvas(scale = PRINT_SCALE): Promise<HTMLCanvasElement> {
-  await loadFonts("ABC");
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(W * scale);
-  canvas.height = Math.round(H * scale);
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(scale, scale);
-  ctx.fillStyle = CREAM;
-  ctx.fillRect(0, 0, W, H);
-  drawFrame(ctx, true);
-  drawBunting(ctx, 110, 84, 400, 68, 30);
-  drawBunting(ctx, 760, 68, 900, 84, 20);
-
-  const sparkles: [number, number, number][] = [[300, 150, 6], [96, 470, 6], [860, 560, 5], [250, 730, 6], [1052, 560, 7], [70, 100, 6]];
-  for (const [x, y, r] of sparkles) sparkle(ctx, x, y, r, GOLD_SOFT);
-
-  // Empty title ribbon (the zone for "Certificate of Appreciation").
-  roundedRect(ctx, 405, 52, 350, 84, 16);
-  ctx.fillStyle = "#FFF3CC";
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = GOLD;
-  ctx.stroke();
-
-  // Empty circle for the school logo (top right).
-  ctx.beginPath();
-  ctx.arc(1004, 92, 56, 0, Math.PI * 2);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = GOLD;
-  ctx.stroke();
-
-  // Mascots sit in the side margins, outside every data zone.
-  drawLetter(ctx, "A", 140, 250, 150, -0.05);
-  drawCookie(ctx, 205, 330, 40, { cap: true });
-  drawLetter(ctx, "B", 985, 350, 150, 0.04);
-  drawCookie(ctx, 1000, 450, 38, { wave: true });
-  drawLetter(ctx, "C", 152, H - 108, 140, -0.03);
-  drawCookie(ctx, W - 152, H - 132, 40, { wave: true });
-  return canvas;
 }
