@@ -239,12 +239,12 @@ export default function CertificateTemplateCard({
           ))}
         </div>
         <p className="mt-3 text-xs text-cream-600">
-          {t("ct.readyHint", "Or start from the ready-made template: it already has the LingoTrace look, with every data zone left empty. Upload it as it is or give it to your designer.")}
+          {t("ct.readyHint")}
         </p>
         <div className="mt-2">
           <button type="button" onClick={readyMade} className="btn-secondary inline-flex items-center gap-1.5 py-2 text-sm">
             <Download size={15} />
-            {t("ct.readyMade", "Download the ready-made template (A4 landscape)")}
+            {t("ct.readyMade")}
           </button>
         </div>
       </div>
