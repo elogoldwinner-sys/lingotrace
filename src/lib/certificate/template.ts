@@ -95,9 +95,11 @@ const PRINT_SCALE = 3.125;
 const NAVY = "#0D3F7B";
 const GOLD = "#C9A227";
 const MUTED = "#5B6477";
+const LANDSCAPE_V2_LOGO = { cx: 950, cy: 148, maxW: 112, maxH: 90 };
 export const DEFAULT_TEXT_COLOR = NAVY;
 
 const AR = `"Amiri", "Noto Naskh Arabic", "Traditional Arabic", "Segoe UI", "DejaVu Serif", serif`;
+const CAIRO = `"Cairo", ${AR}`;
 const EN = `"Playfair Display", Georgia, "Times New Roman", serif`;
 const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const FONTS_CSS =
@@ -151,15 +153,34 @@ function loadFontStylesheet(): Promise<void> {
   return linkReady;
 }
 
-async function loadFonts(sample: string): Promise<void> {
-  await withTimeout(loadFontStylesheet(), 6000);
-  const specs = ["700 40px Amiri", "400 20px Amiri", "700 40px 'Playfair Display'", "500 20px 'Playfair Display'"];
+let cairoReady: Promise<void> | null = null;
+function loadCairoStylesheet(): Promise<void> {
+  if (!cairoReady) {
+    cairoReady = new Promise<void>((resolve) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://fonts.googleapis.com/css2?family=Cairo:wght@500;700&display=swap";
+      link.onload = link.onerror = () => resolve();
+      document.head.appendChild(link);
+    });
+  }
+  return cairoReady;
+}
+
+async function loadFonts(sample: string, cairo = false): Promise<void> {
+  await withTimeout(Promise.all(cairo ? [loadFontStylesheet(), loadCairoStylesheet()] : [loadFontStylesheet()]), 6000);
+  const specs = [ "700 40px Amiri", "400 20px Amiri", "700 40px 'Playfair Display'", "500 20px 'Playfair Display'"];
+  if (cairo) specs.push("700 50px Cairo", "500 20px Cairo");
   await withTimeout(Promise.allSettled(specs.map((s) => document.fonts.load(s, sample))), 6000);
 }
 
 /* ───────────────────────────── drawing helpers ───────────────────────────── */
 
 type Ctx = CanvasRenderingContext2D;
+// Cairo is used only in the landscape Arabic school-certificate rendering.
+// Keep guides, portrait certificates and English certificates on their existing fonts.
+const cairoContexts = new WeakSet<Ctx>();
+const arabicFont = (ctx: Ctx) => cairoContexts.has(ctx) ? CAIRO : AR;
 const isRtl = (s: string) => RTL_RE.test(s);
 
 interface TextOpts {
@@ -175,8 +196,8 @@ interface TextOpts {
   maxW?: number;
 }
 
-function fontFor(o: TextOpts, size: number, text: string): string {
-  const fam = (o.family ?? (isRtl(text) ? "ar" : "en")) === "ar" ? AR : EN;
+function fontFor(ctx: Ctx, o: TextOpts, size: number, text: string): string {
+  const fam = (o.family ?? (isRtl(text) ? "ar" : "en")) === "ar" ? arabicFont(ctx) : EN;
   return `${o.italic ? "italic " : ""}${o.weight ?? 400} ${size}px ${fam}`;
 }
 
@@ -185,11 +206,11 @@ function drawText(ctx: Ctx, text: string, o: TextOpts): number {
   if (!text) return 0;
   let size = o.size;
   ctx.direction = isRtl(text) ? "rtl" : "ltr";
-  ctx.font = fontFor(o, size, text);
+  ctx.font = fontFor(ctx, o, size, text);
   let w = ctx.measureText(text).width;
   if (o.maxW && w > o.maxW) {
     size = Math.max(o.minSize ?? 10, (size * o.maxW) / w);
-    ctx.font = fontFor(o, size, text);
+    ctx.font = fontFor(ctx, o, size, text);
     w = ctx.measureText(text).width;
   }
   ctx.fillStyle = o.color;
@@ -257,7 +278,7 @@ function drawChips(ctx: Ctx, items: string[], z: Layout["chips"]) {
   let size = 14.5;
   let widths: number[] = [];
   const measure = (s: number) => {
-    ctx.font = `700 ${s}px ${AR}`;
+    ctx.font = `700 ${s}px ${arabicFont(ctx)}`;
     return items.map((t) => {
       ctx.direction = isRtl(t) ? "rtl" : "ltr";
       return ctx.measureText(t).width + padX * 2;
@@ -287,7 +308,7 @@ function drawBadges(ctx: Ctx, badges: CertificateBadge[], lang: LabelLang, color
   if (badges.length === 0) return;
   const label = LABELS[lang].badges;
   const labelSize = 13;
-  const font = (s: number) => `700 ${s}px ${lang === "ar" ? AR : EN}`;
+  const font = (s: number) => `700 ${s}px ${lang === "ar" ? arabicFont(ctx) : EN}`;
   const widthOf = (text: string, s: number) => {
     ctx.font = font(s);
     ctx.direction = isRtl(text) ? "rtl" : "ltr";
@@ -434,6 +455,10 @@ async function drawArcTitle(ctx: Ctx, text: string, color: string, z: Layout["ti
   drawText(ctx, text, { x: z.cx, y: z.base, size: z.size, minSize: 12, weight: 700, color, maxW: z.maxW });
 }
 
+// Fixed “شَهَادَةُ تَقْدِيرٍ” lettering shaped from Wingx by Anyone ae. No font binary is distributed.
+const WINGX_TITLE_BOUNDS = { x: -2, y: -946, w: 5481, h: 1288 };
+const WINGX_TITLE_PATH = "M223 262 233 292C193 292 90 292 45 292L35 262C75 262 178 262 223 262ZM223 312 233 342C193 342 90 342 45 342L35 312C75 312 178 312 223 312ZM273 -244C273 -111 278 -50 322 -50V0C301 0 281 -3 262 -7C239 77 179 146 102 182L-2 155C41 129 74 31 74 -87V-542L273 -489ZM321 0V-50C348 -50 370 -78 371 -184V-543L569 -489V-248C569 -111 458 0 321 0ZM473 187C436 187 406 156 406 119C406 82 436 51 473 51C511 51 541 82 541 119C541 156 511 187 473 187ZM347 187C309 187 279 156 279 119C279 82 309 51 347 51C384 51 414 82 414 119C414 156 384 187 347 187ZM800 60 810 90C770 90 667 90 622 90L612 60C652 60 755 60 800 60ZM1190 -186C1190 -77 1212 -50 1240 -50V0C1176 0 1119 -24 1076 -63C1025 -23 962 0 893 0H632L645 -50H893C948 -50 993 -160 993 -298C993 -435 948 -545 893 -545C865 -545 842 -517 842 -407V-284L645 -343V-353C650 -485 755 -595 893 -595C1057 -595 1190 -462 1190 -298ZM1277 -729C1277 -765 1302 -790 1338 -790C1373 -790 1398 -765 1398 -729C1398 -694 1373 -669 1338 -669C1302 -669 1277 -694 1277 -729ZM1348 -714V-745C1348 -770 1343 -780 1338 -780C1333 -780 1328 -775 1328 -745V-714C1328 -689 1333 -679 1338 -679C1343 -679 1348 -684 1348 -714ZM1884 0C1828 0 1776 -19 1735 -50C1693 -19 1642 0 1586 0H1238V-50H1421C1341 -103 1288 -194 1288 -298C1288 -462 1421 -596 1586 -596L1834 -529V-188C1834 -78 1856 -50 1884 -50ZM1586 -50C1613 -50 1636 -78 1636 -188V-531L1581 -546C1528 -539 1487 -431 1487 -298C1487 -161 1531 -50 1586 -50ZM1650 -645C1613 -645 1582 -676 1582 -713C1582 -750 1613 -781 1650 -781C1687 -781 1718 -750 1718 -713C1718 -676 1687 -645 1650 -645ZM1523 -645C1486 -645 1456 -676 1456 -713C1456 -750 1486 -781 1523 -781C1561 -781 1591 -750 1591 -713C1591 -676 1561 -645 1523 -645ZM2103 -804 2113 -774C2073 -774 1970 -774 1925 -774L1915 -804C1955 -804 2058 -804 2103 -804ZM2094 -596C2057 -596 2027 -626 2027 -663C2027 -701 2057 -731 2094 -731C2132 -731 2162 -701 2162 -663C2162 -626 2132 -596 2094 -596ZM1968 -596C1930 -596 1900 -626 1900 -663C1900 -701 1930 -731 1968 -731C2005 -731 2035 -701 2035 -663C2035 -626 2005 -596 1968 -596ZM1882 0V-50C1909 -50 1931 -78 1932 -184V-543L2130 -489V-248C2130 -111 2019 0 1882 0ZM2646 -825C2606 -825 2591 -825 2519 -825L2509 -855H2591C2586 -865 2586 -875 2586 -885C2586 -921 2611 -946 2646 -946C2682 -946 2707 -921 2707 -885C2707 -850 2682 -825 2646 -825ZM2656 -870V-901C2656 -926 2651 -936 2646 -936C2641 -936 2636 -931 2636 -901V-870C2636 -845 2641 -835 2646 -835C2651 -835 2656 -840 2656 -870ZM2603 0C2439 0 2305 -133 2305 -298C2305 -462 2439 -596 2603 -596L2851 -529V-248C2851 -111 2740 0 2603 0ZM2603 -50C2630 -50 2653 -78 2653 -188V-531L2598 -546C2545 -539 2504 -431 2504 -298C2504 -161 2548 -50 2603 -50ZM2674 -645C2636 -645 2606 -676 2606 -713C2606 -750 2636 -781 2674 -781C2711 -781 2741 -750 2741 -713C2741 -676 2711 -645 2674 -645ZM2547 -645C2509 -645 2479 -676 2479 -713C2479 -750 2509 -781 2547 -781C2584 -781 2614 -750 2614 -713C2614 -676 2584 -645 2547 -645ZM3093 -631 3103 -601C3063 -601 2960 -601 2915 -601L2905 -631C2945 -631 3048 -631 3093 -631ZM3174 -545C3146 -545 3123 -517 3123 -407V-284L2926 -343C2926 -353 2926 -334 2926 -353C2931 -485 3036 -595 3174 -595C3338 -595 3471 -462 3471 -298C3471 -133 3338 0 3174 0H2913L2926 -50H3174C3229 -50 3274 -160 3274 -298C3274 -435 3229 -545 3174 -545ZM3744 0 3546 -53V-878L3744 -825V-50H3794V0ZM4189 -718 4199 -688C4159 -688 4056 -688 4011 -688L4001 -718C4041 -718 4144 -718 4189 -718ZM4140 -50V-179C4140 -283 4120 -369 4094 -377L4040 -363V-243C4041 -136 4063 -50 4090 -50ZM4586 -246C4586 -94 4596 -50 4636 -50V0C4580 0 4529 -18 4488 -49C4446 -18 4394 1 4338 1V99L4140 46V0H3792V-50H3941C3881 -95 3842 -167 3842 -248V-361L4090 -427C4227 -427 4338 -316 4338 -179V-49C4366 -49 4388 -138 4388 -248C4388 -436 4302 -589 4195 -595L4140 -580V-489L3941 -436V-578L4189 -645C4409 -645 4586 -467 4586 -247ZM4912 -652 4922 -622C4882 -622 4779 -622 4734 -622L4724 -652C4764 -652 4867 -652 4912 -652ZM5281 0C5198 0 5148 0 5082 -50C5041 -19 4989 0 4933 0C4877 0 4826 -19 4784 -50C4743 -19 4691 0 4636 0V-50C4663 -50 4685 -78 4685 -188V-443L4884 -390V-187C4884 -78 4906 -50 4933 -50C4961 -50 4983 -78 4983 -188V-493L5181 -440L5182 -188C5182 -78 5204 -50 5232 -50H5281V-543L5479 -489V-53ZM5146 -596C5117 -596 5092 -614 5082 -640C5073 -614 5048 -596 5019 -596C4982 -596 4951 -626 4951 -663C4951 -701 4982 -731 5019 -731C5048 -731 5073 -713 5082 -687C5092 -713 5117 -731 5146 -731C5183 -731 5213 -701 5213 -663C5213 -626 5183 -596 5146 -596ZM5082 -728C5045 -728 5015 -758 5015 -795C5015 -833 5045 -863 5082 -863C5120 -863 5150 -833 5150 -795C5150 -758 5120 -728 5082 -728Z";
+
 async function drawBrand(ctx: Ctx, z: Layout["brand"]) {
   const logo = await loadCorsImage(`${import.meta.env.BASE_URL}logo-256.png`).catch(() => null);
   const text = "LingoTrace";
@@ -457,12 +482,15 @@ async function drawBrand(ctx: Ctx, z: Layout["brand"]) {
 export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRINT_SCALE): Promise<HTMLCanvasElement> {
   const { info } = data;
   const L = LAYOUTS[info.orientation];
+  const landscapeV2 = info.orientation === "landscape" && info.layoutVersion === 2;
+  const cairo = landscapeV2 && info.labelLang === "ar";
+  const logoSlot = landscapeV2 ? LANDSCAPE_V2_LOGO : L.logo;
   const lang = LABELS[info.labelLang];
   const name = data.studentName.replace(/\s+/g, " ").trim();
   const reason = data.reason.replace(/\s+/g, " ").trim();
   const [art] = await Promise.all([
     loadCorsImage(info.templateURL),
-    loadFonts(`${lang.title} ${name} ${reason} ${info.teacherName} ${info.principalName} ${data.badges.map((b) => b.name).join(" ")} 0123456789`),
+    loadFonts(`${lang.title} ${name} ${reason} ${info.teacherName} ${info.principalName} ${data.badges.map((b) => b.name).join(" ")} 0123456789`, cairo),
   ]);
 
   const canvas = document.createElement("canvas");
@@ -470,6 +498,7 @@ export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRI
   canvas.height = Math.round(L.h * scale);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser can't draw the certificate (canvas unavailable).");
+  if (cairo) cairoContexts.add(ctx);
   ctx.scale(canvas.width / L.w, canvas.height / L.h);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, L.w, L.h);
@@ -481,18 +510,44 @@ export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRI
   // School logo (uploaded in the school/teacher settings) — drawn inside the artwork's empty top-right circle; nothing when absent.
   if (data.logoUrl) {
     const logo = await loadLogoImage(data.logoUrl);
-    if (logo?.naturalWidth) drawImageFit(ctx, logo, L.logo.cx, L.logo.cy, L.logo.maxW, L.logo.maxH);
+    if (logo?.naturalWidth) drawImageFit(ctx, logo, logoSlot.cx, logoSlot.cy, logoSlot.maxW, logoSlot.maxH);
   }
 
-  // Certificate title — arched along the artwork's top ribbon
-  await drawArcTitle(ctx, lang.title, color, L.title);
+  // Only v2 landscape templates use the new headlines; retain the arc for existing art and portrait.
+  if (cairo) {
+    const bounds = WINGX_TITLE_BOUNDS;
+    const scale = Math.min(335 / bounds.w, 70 / bounds.h);
+    ctx.save();
+    ctx.translate(L.name.cx - bounds.w * scale / 2, L.title.base + 105 - bounds.h * scale);
+    ctx.scale(scale, scale);
+    ctx.translate(-bounds.x, -bounds.y);
+    ctx.fillStyle = color;
+    ctx.fill(new Path2D(WINGX_TITLE_PATH));
+    ctx.restore();
+  } else if (landscapeV2) {
+    // Keep the 50px font size while fitting the title left of the entire logo slot.
+    const maxWidth = 2 * (logoSlot.cx - logoSlot.maxW / 2 - L.name.cx - 14);
+    ctx.save();
+    ctx.direction = "ltr";
+    ctx.font = `700 50px ${EN}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = color;
+    const width = ctx.measureText(lang.title).width;
+    ctx.translate(L.name.cx, L.title.base + 87);
+    ctx.scale(Math.min(1, maxWidth / width), 1);
+    ctx.fillText(lang.title, 0, 0);
+    ctx.restore();
+  } else {
+    await drawArcTitle(ctx, lang.title, color, L.title);
+  }
 
   // Student name
   drawText(ctx, name, { x: L.name.cx, y: L.name.base, size: L.name.size, minSize: 22, weight: 700, color, maxW: L.name.maxW });
 
   // Reason (up to three lines)
   if (reason) {
-    const fam = isRtl(reason) ? AR : EN;
+    const fam = isRtl(reason) ? arabicFont(ctx) : EN;
     let size = L.reason.size;
     let lines: string[] = [];
     for (; size >= 14; size -= 1) {
@@ -516,7 +571,7 @@ export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRI
     if (stamp?.naturalWidth) drawImageFit(ctx, stamp, L.stamp.cx, L.stamp.cy, L.stamp.size, L.stamp.size);
   }
 
-  drawText(ctx, dateText(data.issuedAt), { x: L.date.cx, y: L.date.y, size: 14, family: "en", weight: 500, color });
+  drawText(ctx, dateText(data.issuedAt), { x: L.date.cx, y: L.date.y, size: 14, family: cairoContexts.has(ctx) ? "ar" : "en", weight: 500, color });
   await drawBrand(ctx, L.brand);
   return canvas;
 }
@@ -582,12 +637,16 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
     }
   };
   const z = L;
-  box(z.title.cx, z.title.base - 28, z.title.maxW, 40, "Certificate title", "عنوان الشهادة", "#0E7490");
+  const landscape = orientation === "landscape";
+  const titleGuide = landscape ? { cx: z.name.cx, top: 133, width: 642, height: 82 }
+    : { cx: z.title.cx, top: z.title.base - 28, width: z.title.maxW, height: 40 };
+  box(titleGuide.cx, titleGuide.top, titleGuide.width, titleGuide.height, "Certificate title", "عنوان الشهادة", "#0E7490");
   box(z.name.cx, z.name.base - 50, z.name.maxW, 66, "Student name", "اسم الطالب", "#0D3F7B");
   box(z.reason.cx, z.reason.base - 24, z.reason.maxW, z.reason.pitch * 2 + 34, "Reason for the certificate (up to 3 lines)", "سبب منح الشهادة (حتى ٣ أسطر)", "#2F7D6B");
   box(z.chips.cx, z.chips.cy - z.chips.h / 2 - 4, z.chips.maxW, z.chips.h + 8, "Points · Class rank", "النقاط · الترتيب", "#B8860B");
   box(z.badges.cx, z.badges.cy - 16, z.badges.maxW, 32, "Badges", "الأوسمة", "#8A4FB3");
-  box(z.logo.cx, z.logo.cy - z.logo.maxH / 2, z.logo.maxW, z.logo.maxH, "School logo", "شعار المدرسة", "#0F766E");
+  const guideLogo = landscape ? LANDSCAPE_V2_LOGO : z.logo;
+  box(guideLogo.cx, guideLogo.cy - guideLogo.maxH / 2, guideLogo.maxW, guideLogo.maxH, "School logo", "شعار المدرسة", "#0F766E");
   for (const [slot, en, ar] of [
     [z.teacher, "Subject teacher signature", "توقيع معلم المادة"],
     [z.principal, "Principal signature", "توقيع مدير المدرسة"],
@@ -605,22 +664,24 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
   box(z.brand.cx, z.brand.cy - 14, 140, 28, "", "", "#475569");
   drawText(ctx, "LingoTrace logo", { x: z.brand.cx, y: z.brand.cy + 4, size: 12, family: "en", color: "#475569", weight: 500 });
 
-  // Heading + rules — landscape keeps them above the title box (zone top = title.base - 28 = 76): compact sizes so the
-  // subtitle clears both the heading above it and the title box below it.
+  // Landscape guide instructions fit above the new, lower title zone.
   ctx.setLineDash([]);
-  const landscape = orientation === "landscape";
-  const top = landscape ? 50 : 120;
+  const top = landscape ? 32 : 120;
   drawText(ctx, "دليل قالب الشهادة القياسي", { x: L.w / 2, y: top, size: landscape ? 22 : 30, family: "ar", color: NAVY, weight: 700 });
-  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + (landscape ? 18 : 38), size: landscape ? 11.5 : 15, family: "en", color: MUTED, italic: true });
+  drawText(ctx, `LingoTrace standard certificate template · A4 ${orientation}`, { x: L.w / 2, y: top + (landscape ? 16 : 38), size: landscape ? 11.5 : 15, family: "en", color: MUTED, italic: true });
   const notes = [
     ["Design your own artwork on this A4 page and keep the coloured boxes free of text and busy graphics.", "صمّم القالب بحرّية على صفحة A4 هذه، واترك المربعات الملوّنة خالية من النصوص والرسومات المزدحمة."],
-    ["Put your school name, logo and any \"awarded to\" wording around the title and Student name boxes.", "ضع اسم المدرسة والشعار وعبارة «تُمنح إلى» حول مربعي العنوان واسم الطالب."],
+    landscape
+      ? ["Leave the logo box empty. LingoTrace adds the saved school logo automatically.", "اترك مساحة الشعار فارغة؛ تضيف المنصة شعار المدرسة المحفوظ تلقائيًا."]
+      : ["Put your school name, logo and any \"awarded to\" wording around the title and Student name boxes.", "ضع اسم المدرسة والشعار وعبارة «تُمنح إلى» حول مربعي العنوان واسم الطالب."],
     ["Export as PNG, JPG or PDF (first page), then remove this guide layer before uploading.", "صدّر الملف PNG أو JPG أو PDF (الصفحة الأولى)، واحذف طبقة هذا الدليل قبل الرفع."],
   ];
   notes.forEach(([en, ar], i) => {
-    const y = landscape ? 150 + i * 30 : top + 62 + i * 40;
-    drawText(ctx, ar, { x: L.w / 2, y, size: landscape ? 12 : 14, family: "ar", color: INK_SOFT, maxW: L.w - 160 });
-    drawText(ctx, en, { x: L.w / 2, y: y + (landscape ? 14 : 18), size: landscape ? 10 : 11.5, family: "en", color: MUTED, maxW: L.w - 160 });
+    const y = landscape ? 60 + i * 15 : top + 62 + i * 40;
+    const side = landscape ? 245 : 0;
+    const maxW = landscape ? 470 : L.w - 160;
+    drawText(ctx, ar, { x: L.w / 2 + side, y, size: 14, family: "ar", color: INK_SOFT, maxW });
+    drawText(ctx, en, { x: L.w / 2 - side, y: y + (landscape ? 0 : 18), size: 11.5, family: "en", color: MUTED, maxW });
   });
   return canvas;
 }

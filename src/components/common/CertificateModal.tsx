@@ -79,6 +79,7 @@ export default function CertificateModal({
     const info: TemplateCertificateInfo = {
       templateURL: schoolTemplate!.imageUrl,
       orientation: schoolTemplate!.orientation,
+      ...(schoolTemplate!.layoutVersion === 2 ? { layoutVersion: 2 as const } : {}),
       labelLang: schoolTemplate!.labelLang,
       textColor: schoolTemplate!.textColor,
       principalName: memberSchool?.principalName || "",

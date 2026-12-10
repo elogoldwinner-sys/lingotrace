@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useEffectiveSchoolLogo } from "../../contexts/SchoolContext";
+import { useEffectiveSchoolLogo, useSchool } from "../../contexts/SchoolContext";
 import { Check, Copy, Download, FileUp, Sparkles, Trash2 } from "lucide-react";
 import Switch from "../common/Switch";
 import { uploadToCloudinary } from "../../lib/cloudinary";
@@ -44,7 +44,10 @@ export default function CertificateTemplateCard({
   const { t, i18n } = useTranslation();
   const isAr = (i18n.language || "").startsWith("ar");
   const AI_PROMPT = isAr ? AI_PROMPT_AR : AI_PROMPT_EN;
-  const { logo: schoolLogo } = useEffectiveSchoolLogo();
+  const { logo: profileLogo } = useEffectiveSchoolLogo();
+  const { school } = useSchool();
+  // The principal sets the logo in School Settings (school.logoURL); that is the one certificates print. The profile logo is only a fallback.
+  const schoolLogo = school?.logoURL || profileLogo;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [warn, setWarn] = useState("");
@@ -54,6 +57,7 @@ export default function CertificateTemplateCard({
 
   const imageUrl = value?.imageUrl;
   const orientation = value?.orientation;
+  const layoutVersion = value?.layoutVersion;
   const labelLang = value?.labelLang;
   const textColor = value?.textColor;
 
@@ -83,6 +87,7 @@ export default function CertificateTemplateCard({
             info: {
               templateURL: imageUrl,
               orientation,
+              layoutVersion,
               labelLang,
               textColor: textColor || DEFAULT_TEXT_COLOR,
               principalName: ar ? "أ. خالد العتيبي" : "Mr. Khaled Al-Otaibi",
@@ -109,7 +114,7 @@ export default function CertificateTemplateCard({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [imageUrl, orientation, labelLang, textColor, schoolLogo, t]);
+  }, [imageUrl, orientation, layoutVersion, labelLang, textColor, schoolLogo, t]);
 
   async function guide(o: Orientation) {
     setError("");
@@ -167,6 +172,7 @@ export default function CertificateTemplateCard({
         imageUrl: url,
         sourceUrl: result.secure_url,
         orientation: o,
+        ...(o === "landscape" ? { layoutVersion: 2 as const } : {}),
         enabled: true,
         labelLang: value?.labelLang ?? "ar",
         textColor: value?.textColor ?? DEFAULT_TEXT_COLOR,
@@ -268,6 +274,9 @@ export default function CertificateTemplateCard({
         <p className="text-sm font-semibold text-navy">{t("ct.uploadTitle", "3. Upload your template")}</p>
         <p className="mt-0.5 text-xs text-cream-600">
           {t("ct.uploadHint", "PNG, JPG or PDF (first page), A4, up to {{mb}} MB. Remove the guide layer before exporting.", { mb: MAX_MB })}
+        </p>
+        <p className="mt-0.5 text-xs text-cream-600">
+          {t("ct.landscapeVersionHint", "New landscape uploads use the current A4 guide. Existing templates and issued certificates keep their original layout.")}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <label className={`btn-primary inline-flex cursor-pointer items-center gap-1.5 py-2 text-sm ${busy ? "pointer-events-none opacity-60" : ""}`}>
