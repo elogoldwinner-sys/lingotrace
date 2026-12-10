@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useEffectiveSchoolLogo } from "../../contexts/SchoolContext";
+import { useEffectiveSchoolLogo, useSchool } from "../../contexts/SchoolContext";
 import { Check, Copy, Download, FileUp, Sparkles, Trash2 } from "lucide-react";
 import Switch from "../common/Switch";
 import { uploadToCloudinary } from "../../lib/cloudinary";
@@ -44,7 +44,10 @@ export default function CertificateTemplateCard({
   const { t, i18n } = useTranslation();
   const isAr = (i18n.language || "").startsWith("ar");
   const AI_PROMPT = isAr ? AI_PROMPT_AR : AI_PROMPT_EN;
-  const { logo: schoolLogo } = useEffectiveSchoolLogo();
+  const { logo: profileLogo } = useEffectiveSchoolLogo();
+  const { school } = useSchool();
+  // The principal sets the logo in School Settings (school.logoURL); that is the one certificates print. The profile logo is only a fallback.
+  const schoolLogo = school?.logoURL || profileLogo;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [warn, setWarn] = useState("");
