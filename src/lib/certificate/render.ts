@@ -18,8 +18,12 @@ export interface CertificateRenderData {
   rank: number | null;
   classSize: number | null;
   badges: CertificateBadge[];
-  /** The issuing teacher's school logo (drawn top-right); nothing is drawn when absent. */
+  /** The issuing teacher's school logo; nothing is drawn when absent. */
   logoUrl?: string;
+  /** Printed under the playful design's left signature line; blank line to sign by hand when absent. */
+  teacherName?: string;
+  /** Printed under the playful design's right signature line; blank line to sign by hand when absent. */
+  principalName?: string;
   /** Set when the certificate is drawn on the school's own template: it replaces the playful design entirely. */
   template?: { info: TemplateCertificateInfo; issuedAt: number };
 }
