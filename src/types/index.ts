@@ -558,6 +558,9 @@ export interface CertificateRecord {
   style?: "playful" | "template";
   /** Present when `style` is "template" (the school's own design). */
   template?: TemplateCertificateInfo;
+  /** Copied at issue time for the playful design's signature lines (the family can't read staff documents later). */
+  teacherName?: string;
+  principalName?: string;
   createdAt: number;
 }
 
