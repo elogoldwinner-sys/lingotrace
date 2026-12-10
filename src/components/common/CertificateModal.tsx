@@ -101,6 +101,8 @@ export default function CertificateModal({
       const st = stats.get(s.id)!;
       return {
         ...(template ? { style: "template" as const, template } : {}),
+        ...(profile?.displayName ? { teacherName: profile.displayName } : {}),
+        ...(memberSchool?.principalName ? { principalName: memberSchool.principalName } : {}),
         studentId: s.id,
         classId,
         studentName: s.name,
