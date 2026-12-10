@@ -1,32 +1,11 @@
-import templateUrl from "../../assets/certificate/template.pdf?url";
-import { appendOverlayUpdate } from "./pdfOverlay";
-import { renderCertificateOverlays, type CertificateRenderData } from "./render";
+import { buildPlayfulCertificatePdf } from "./design";
 import { buildZip } from "./zip";
 import { buildTemplateCertificatePdf } from "./template";
 
 export type { CertificateRenderData, CertificateBadge } from "./render";
+import type { CertificateRenderData } from "./render";
 
-/** Object numbers of the blank content stream and Info dictionary inside src/assets/certificate/template.pdf. */
-const TEMPLATE_SLOTS = { contentObj: 10, infoObj: 2 };
-
-let templatePromise: Promise<Uint8Array> | null = null;
-
-function getTemplate(): Promise<Uint8Array> {
-  if (!templatePromise) {
-    templatePromise = fetch(templateUrl)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`Certificate template could not be loaded (${res.status}).`);
-        return new Uint8Array(await res.arrayBuffer());
-      })
-      .catch((err) => {
-        templatePromise = null;
-        throw err;
-      });
-  }
-  return templatePromise;
-}
-
-/** One finished A4 certificate as PDF bytes: the untouched template art + this student's text on top. */
+/** One finished A4 certificate as PDF bytes: the school's own template when it has one, else the playful design. */
 export async function buildCertificatePdf(data: CertificateRenderData): Promise<Uint8Array> {
   if (data.template) {
     return buildTemplateCertificatePdf({
@@ -37,11 +16,11 @@ export async function buildCertificatePdf(data: CertificateRenderData): Promise<
       classSize: data.classSize,
       badges: data.badges,
       issuedAt: data.template.issuedAt,
+      logoUrl: data.logoUrl,
       info: data.template.info,
     });
   }
-  const [template, overlays] = await Promise.all([getTemplate(), renderCertificateOverlays(data)]);
-  return appendOverlayUpdate(template, TEMPLATE_SLOTS, overlays, data.studentName.trim() || "Certificate");
+  return buildPlayfulCertificatePdf(data);
 }
 
 /** Turns a student's name into a safe file name (keeps Arabic and other scripts, drops characters Windows/macOS reject). */
