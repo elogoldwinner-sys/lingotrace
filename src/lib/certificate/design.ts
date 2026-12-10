@@ -166,7 +166,7 @@ function sparkle(ctx: Ctx, x: number, y: number, r: number, color: string) {
 /* ───────────────────────────── the frame ───────────────────────────── */
 
 /** Scalloped lace edge + thin inner rules, green ribbon curls in the corners. */
-function drawFrame(ctx: Ctx) {
+function drawFrame(ctx: Ctx, skipTopRightRibbon = false) {
   // Outer gold lace: a row of small scallops just inside the edge.
   ctx.strokeStyle = GOLD_SOFT;
   ctx.lineWidth = 2;
@@ -215,7 +215,7 @@ function drawFrame(ctx: Ctx) {
     ctx.restore();
   };
   ribbon(52, 52, 1, 1);
-  ribbon(W - 52, 52, -1, 1);
+  if (!skipTopRightRibbon) ribbon(W - 52, 52, -1, 1);
   ribbon(52, H - 52, 1, -1);
   ribbon(W - 52, H - 52, -1, -1);
 }
@@ -602,6 +602,7 @@ export async function buildPlayfulCertificatePdf(data: PlayfulRenderData): Promi
  * signature, stamp, date or logo zones except the plain empty ribbon and the empty logo circle.
  */
 export async function renderTemplateArtCanvas(scale = PRINT_SCALE): Promise<HTMLCanvasElement> {
+  await loadFonts("ABC");
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(W * scale);
   canvas.height = Math.round(H * scale);
@@ -609,8 +610,8 @@ export async function renderTemplateArtCanvas(scale = PRINT_SCALE): Promise<HTML
   ctx.scale(scale, scale);
   ctx.fillStyle = CREAM;
   ctx.fillRect(0, 0, W, H);
-  drawFrame(ctx);
-  drawBunting(ctx, 80, 84, 400, 68, 30);
+  drawFrame(ctx, true);
+  drawBunting(ctx, 110, 84, 400, 68, 30);
   drawBunting(ctx, 760, 68, 900, 84, 20);
 
   const sparkles: [number, number, number][] = [[300, 150, 6], [96, 470, 6], [860, 560, 5], [250, 730, 6], [1052, 560, 7], [70, 100, 6]];
@@ -626,7 +627,7 @@ export async function renderTemplateArtCanvas(scale = PRINT_SCALE): Promise<HTML
 
   // Empty circle for the school logo (top right).
   ctx.beginPath();
-  ctx.arc(1004, 92, 62, 0, Math.PI * 2);
+  ctx.arc(1004, 92, 56, 0, Math.PI * 2);
   ctx.fillStyle = "#FFFFFF";
   ctx.fill();
   ctx.lineWidth = 2.5;
