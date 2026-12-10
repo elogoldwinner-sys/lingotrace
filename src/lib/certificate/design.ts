@@ -618,7 +618,7 @@ export async function renderTemplateArtCanvas(scale = PRINT_SCALE): Promise<HTML
   for (const [x, y, r] of sparkles) sparkle(ctx, x, y, r, GOLD_SOFT);
 
   // Empty title ribbon (the zone for "Certificate of Appreciation").
-  roundedRect(ctx, 410, 58, 340, 66, 14);
+  roundedRect(ctx, 405, 52, 350, 84, 16);
   ctx.fillStyle = "#FFF3CC";
   ctx.fill();
   ctx.lineWidth = 2.5;
