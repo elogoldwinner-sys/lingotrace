@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { useEffectiveSchoolLogo } from "../../contexts/SchoolContext";
 import { Check, Copy, Download, FileUp, Sparkles, Trash2 } from "lucide-react";
 import Switch from "../common/Switch";
-import { renderTemplateArtCanvas } from "../../lib/certificate/design";
 import { uploadToCloudinary } from "../../lib/cloudinary";
 import {
   DEFAULT_TEXT_COLOR,
@@ -120,19 +119,6 @@ export default function CertificateTemplateCard({
     }
   }
 
-  async function readyMade() {
-    setError("");
-    try {
-      const canvas = await renderTemplateArtCanvas(1.6);
-      const a = document.createElement("a");
-      a.href = canvas.toDataURL("image/png");
-      a.download = "lingotrace-certificate-template-landscape.png";
-      a.click();
-    } catch {
-      setError(t("ct.guideFailed", "Couldn't create the guide. Please try again."));
-    }
-  }
-
   async function copyPrompt() {
     try {
       await navigator.clipboard.writeText(AI_PROMPT);
@@ -237,15 +223,6 @@ export default function CertificateTemplateCard({
               {o === "landscape" ? t("ct.landscape", "A4 landscape") : t("ct.portrait", "A4 portrait")}
             </button>
           ))}
-        </div>
-        <p className="mt-3 text-xs text-cream-600">
-          {t("ct.readyHint")}
-        </p>
-        <div className="mt-2">
-          <button type="button" onClick={readyMade} className="btn-secondary inline-flex items-center gap-1.5 py-2 text-sm">
-            <Download size={15} />
-            {t("ct.readyMade")}
-          </button>
         </div>
       </div>
 
