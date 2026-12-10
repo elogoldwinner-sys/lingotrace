@@ -506,6 +506,8 @@ export interface ClassRanking {
  */
 /** A certificate design the school made itself (A4 picture or the first page of a PDF). LingoTrace fills in the data. */
 export interface CertificateTemplate {
+  /** Missing means the original layout. Only uploads using the new landscape guide get version 2. */
+  layoutVersion?: 2;
   /** The page as an image, ready to draw (made from the uploaded PNG / JPG / PDF). */
   imageUrl: string;
   /** What was uploaded, kept so the principal can open it. */
@@ -526,6 +528,8 @@ export interface CertificateTemplate {
  * flag is false); a switched-on signature without an uploaded image prints as a blank line to sign by hand.
  */
 export interface TemplateCertificateInfo {
+  /** Saved at issue time; absent for legacy certificates. */
+  layoutVersion?: CertificateTemplate["layoutVersion"];
   templateURL: string;
   orientation: "landscape" | "portrait";
   labelLang: "ar" | "en";
