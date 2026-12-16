@@ -120,15 +120,13 @@ export function toRenderData(c: {
   template?: TemplateCertificateInfo;
   /** When it was issued; today for a certificate that is only being downloaded. */
   createdAt?: unknown;
-  /** Signature-line names for the playful design, copied onto the record at issue time. */
+  /** Legacy records may still carry staff names; they are never passed to the renderer (certificates no longer print them). */
   teacherName?: string;
   principalName?: string;
-}, logoUrl?: string): CertificateRenderData {
+}, logoUrl?: string, showDate = false): CertificateRenderData {
   return {
     logoUrl,
-    teacherName: c.teacherName,
-    principalName: c.principalName,
-    template: c.style === "template" && c.template ? { info: c.template, issuedAt: toMillis(c.createdAt) || Date.now() } : undefined,
+    template: c.style === "template" && c.template ? { info: c.template, issuedAt: toMillis(c.createdAt) || Date.now(), showDate } : undefined,
     studentName: c.studentName,
     reason: c.reason,
     points: c.points,
