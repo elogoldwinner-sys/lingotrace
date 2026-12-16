@@ -534,7 +534,9 @@ export interface TemplateCertificateInfo {
   orientation: "landscape" | "portrait";
   labelLang: "ar" | "en";
   textColor: string;
+  /** Stored for record-keeping; the renderer never prints staff names (school request, Dec 2026). */
   principalName: string;
+  /** Stored for record-keeping; the renderer never prints staff names (school request, Dec 2026). */
   teacherName: string;
   showPrincipalSignature: boolean;
   showStamp: boolean;
@@ -562,7 +564,7 @@ export interface CertificateRecord {
   style?: "playful" | "template";
   /** Present when `style` is "template" (the school's own design). */
   template?: TemplateCertificateInfo;
-  /** Copied at issue time for the playful design's signature lines (the family can't read staff documents later). */
+  /** Copied at issue time (record-keeping). Certificates no longer print staff names (school request, Dec 2026). */
   teacherName?: string;
   principalName?: string;
   createdAt: number;
