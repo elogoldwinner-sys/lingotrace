@@ -16,6 +16,7 @@ export async function buildCertificatePdf(data: CertificateRenderData): Promise<
       classSize: data.classSize,
       badges: data.badges,
       issuedAt: data.template.issuedAt,
+      showDate: data.template.showDate,
       logoUrl: data.logoUrl,
       info: data.template.info,
     });

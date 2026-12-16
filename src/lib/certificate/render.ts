@@ -20,12 +20,12 @@ export interface CertificateRenderData {
   badges: CertificateBadge[];
   /** The issuing teacher's school logo; nothing is drawn when absent. */
   logoUrl?: string;
-  /** Printed under the playful design's left signature line; blank line to sign by hand when absent. */
+  /** Deprecated: staff names are no longer printed on certificates (school request, Dec 2026). Present so older stored records still type-check. */
   teacherName?: string;
-  /** Printed under the playful design's right signature line; blank line to sign by hand when absent. */
+  /** Deprecated: staff names are no longer printed on certificates (school request, Dec 2026). Present so older stored records still type-check. */
   principalName?: string;
   /** Set when the certificate is drawn on the school's own template: it replaces the playful design entirely. */
-  template?: { info: TemplateCertificateInfo; issuedAt: number };
+  template?: { info: TemplateCertificateInfo; issuedAt: number; /** Print the issue date on the certificate; off unless the teacher switched it on for this download. */ showDate?: boolean };
 }
 
 /** Resource names + object numbers of the template's placeholder images (see scripts used to prepare template.pdf). */

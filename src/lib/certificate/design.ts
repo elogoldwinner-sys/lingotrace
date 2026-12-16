@@ -484,16 +484,14 @@ function drawBadgeLine(ctx: Ctx, badges: CertificateBadge[], label: string, cx: 
   }
 }
 
-function drawSignature(ctx: Ctx, cx: number, lineY: number, name: string | undefined) {
+function drawSignature(ctx: Ctx, cx: number, lineY: number) {
+  // A blank line to sign by hand — staff names are never printed (school request, Dec 2026).
   ctx.strokeStyle = GREEN;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(cx - 92, lineY);
   ctx.lineTo(cx + 92, lineY);
   ctx.stroke();
-  if (name && name.trim()) {
-    drawText(ctx, name.trim(), { x: cx, y: lineY + 26, size: 17, weight: 600, color: GREEN, maxW: 210 });
-  }
 }
 
 /* ───────────────────────────── the certificate ───────────────────────────── */
@@ -572,9 +570,9 @@ export async function renderPlayfulCanvas(data: PlayfulRenderData, scale = PRINT
   drawChips(ctx, items, W / 2, 508, 30, 560);
   drawBadgeLine(ctx, data.badges, L.badges, W / 2, 556, 560);
 
-  // Signature lines.
-  drawSignature(ctx, 380, 700, data.teacherName);
-  drawSignature(ctx, 743, 700, data.principalName);
+  // Signature lines (left for the teacher, right for the principal; signed by hand).
+  drawSignature(ctx, 380, 700);
+  drawSignature(ctx, 743, 700);
 
   return canvas;
 }

@@ -26,6 +26,8 @@ export interface TemplateRenderData {
   badges: CertificateBadge[];
   /** When it was issued (ms). */
   issuedAt: number;
+  /** Print the issue date in the template's date zone. Off by default — the teacher switches it on when downloading. */
+  showDate?: boolean;
   /** The school logo uploaded in the admin/teacher settings, drawn in the artwork's top-right circle; nothing is drawn when absent. */
   logoUrl?: string;
   info: TemplateCertificateInfo;
@@ -96,6 +98,8 @@ const NAVY = "#0D3F7B";
 const GOLD = "#C9A227";
 const MUTED = "#5B6477";
 const LANDSCAPE_V3_SIGNATURES = { teacher: { cx: 326, line: 610 }, principal: { cx: 797, line: 610 } };
+/** Arabic landscape certificates print the signature rows this many units higher, so the role labels stay clear of the artwork's bottom foliage (school request, Dec 2026). English keeps the approved positions. */
+const AR_LANDSCAPE_SIGNATURE_LIFT = 30;
 const LANDSCAPE_V2_LOGO = { cx: 950, cy: 148, maxW: 112, maxH: 90 };
 export const DEFAULT_TEXT_COLOR = NAVY;
 
@@ -346,7 +350,7 @@ function drawBadges(ctx: Ctx, badges: CertificateBadge[], lang: LabelLang, color
   }
 }
 
-async function drawSignature(ctx: Ctx, cx: number, line: number, imgUrl: string | undefined, name: string, role: string, color: string) {
+async function drawSignature(ctx: Ctx, cx: number, line: number, imgUrl: string | undefined, role: string, color: string) {
   const img = await loadLogoImage(imgUrl);
   if (img?.naturalWidth) drawImageFit(ctx, img, cx, line - 4, 200, 62, "bottom");
   ctx.strokeStyle = color;
@@ -355,9 +359,8 @@ async function drawSignature(ctx: Ctx, cx: number, line: number, imgUrl: string 
   ctx.moveTo(cx - 118, line);
   ctx.lineTo(cx + 118, line);
   ctx.stroke();
-  drawText(ctx, name, { x: cx, y: line + 20, size: 16, minSize: 11, weight: 700, color, maxW: 236 });
-  // The preview (and some schools) pass the role label as the name; don't print the same line twice.
-  if (name.trim() !== role.trim()) drawText(ctx, role, { x: cx, y: line + 39, size: 14, weight: 500, color, maxW: 236 });
+  // Only the role prints under the line — staff names are never drawn (school request, Dec 2026).
+  drawText(ctx, role, { x: cx, y: line + 20, size: 14, weight: 500, color, maxW: 236 });
 }
 
 /* ─────────────── arched ribbon title (SVG textPath keeps Arabic joined) ─────────────── */
@@ -502,7 +505,7 @@ export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRI
   const reason = data.reason.replace(/\s+/g, " ").trim();
   const [art] = await Promise.all([
     loadCorsImage(info.templateURL),
-    loadFonts(`${lang.title} ${name} ${reason} ${info.teacherName} ${info.principalName} ${data.badges.map((b) => b.name).join(" ")} 0123456789`, cairo),
+    loadFonts(`${lang.title} ${lang.teacher} ${lang.principal} ${name} ${reason} ${data.badges.map((b) => b.name).join(" ")} 0123456789`, cairo),
   ]);
 
   const canvas = document.createElement("canvas");
@@ -575,16 +578,24 @@ export async function renderTemplateCanvas(data: TemplateRenderData, scale = PRI
   drawChips(ctx, statItems(data), L.chips);
   drawBadges(ctx, data.badges, info.labelLang, color, L.badges);
 
-  // Signatures and stamp — a switched-off item is not drawn at all.
-  const signatures = landscapeV3 ? LANDSCAPE_V3_SIGNATURES : L;
-  if (info.showTeacherSignature) await drawSignature(ctx, signatures.teacher.cx, signatures.teacher.line, info.teacherSignatureURL, info.teacherName, lang.teacher, color);
-  if (info.showPrincipalSignature) await drawSignature(ctx, signatures.principal.cx, signatures.principal.line, info.principalSignatureURL, info.principalName, lang.principal, color);
+  // Signatures and stamp — a switched-off item is not drawn at all. Arabic landscape rows sit a little higher (see above).
+  const baseSignatures = landscapeV3 ? LANDSCAPE_V3_SIGNATURES : L;
+  const signatures =
+    info.labelLang === "ar" && info.orientation === "landscape"
+      ? {
+          teacher: { cx: baseSignatures.teacher.cx, line: baseSignatures.teacher.line - AR_LANDSCAPE_SIGNATURE_LIFT },
+          principal: { cx: baseSignatures.principal.cx, line: baseSignatures.principal.line - AR_LANDSCAPE_SIGNATURE_LIFT },
+        }
+      : baseSignatures;
+  if (info.showTeacherSignature) await drawSignature(ctx, signatures.teacher.cx, signatures.teacher.line, info.teacherSignatureURL, lang.teacher, color);
+  if (info.showPrincipalSignature) await drawSignature(ctx, signatures.principal.cx, signatures.principal.line, info.principalSignatureURL, lang.principal, color);
   if (info.showStamp) {
     const stamp = await loadLogoImage(info.stampURL);
     if (stamp?.naturalWidth) drawImageFit(ctx, stamp, L.stamp.cx, L.stamp.cy, L.stamp.size, L.stamp.size);
   }
 
-  drawText(ctx, dateText(data.issuedAt), { x: L.date.cx, y: L.date.y, size: 14, family: cairoContexts.has(ctx) ? "ar" : "en", weight: 500, color });
+  // The date prints only when the teacher asked for it on this download.
+  if (data.showDate) drawText(ctx, dateText(data.issuedAt), { x: L.date.cx, y: L.date.y, size: 14, family: cairoContexts.has(ctx) ? "ar" : "en", weight: 500, color });
   await drawBrand(ctx, L.brand, landscapeV3);
   return canvas;
 }
@@ -665,7 +676,8 @@ export async function renderGuideCanvas(orientation: Orientation, scale = 2.5): 
     [guideSignatures.teacher, "Subject teacher signature", "توقيع معلم المادة"],
     [guideSignatures.principal, "Principal signature", "توقيع مدير المدرسة"],
   ] as const) {
-    box(slot.cx, slot.line - 68, 236, 128, "", "", "#C2410C");
+    // The keep-clear zone covers both signature heights: Arabic landscape prints AR_LANDSCAPE_SIGNATURE_LIFT units higher than English.
+    box(slot.cx, landscape ? slot.line - 68 - AR_LANDSCAPE_SIGNATURE_LIFT : slot.line - 68, 236, landscape ? 128 + AR_LANDSCAPE_SIGNATURE_LIFT : 128, "", "", "#C2410C");
     // two-language label, stacked inside the box
     drawText(ctx, en, { x: slot.cx, y: slot.line - 30, size: 12, family: "en", color: "#C2410C", weight: 500 });
     drawText(ctx, ar, { x: slot.cx, y: slot.line - 12, size: 14, family: "ar", color: "#C2410C", weight: 700 });
