@@ -705,6 +705,7 @@
     "autoFill": "The name, total points, badges and class position are filled in automatically.",
     "sendToPortal": "Send to parent portal",
     "downloadPdf": "Download PDF",
+    "includeDate": "Include the date on the certificate",
     "issued": "Certificate sent to {{count}} parent portal(s).",
     "issueError": "Couldn't send the certificate — check that the new Firestore rules have been published.",
     "downloaded": "Downloaded {{count}} certificate(s).",

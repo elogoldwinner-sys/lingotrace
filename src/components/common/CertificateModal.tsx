@@ -53,6 +53,8 @@ export default function CertificateModal({
   const templateAvailable = !!schoolTemplate?.enabled && !!schoolTemplate.imageUrl;
   const [style, setStyle] = useState<"playful" | "template">("playful");
   const templateOn = templateAvailable && style === "template";
+  // The date stays off unless the teacher asks for it on this download (school request, Dec 2026).
+  const [includeDate, setIncludeDate] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<"" | "issue" | "download">("");
   const [progress, setProgress] = useState("");
@@ -74,7 +76,7 @@ export default function CertificateModal({
   const recent = issued.filter((c) => selectedIds.has(c.studentId)).slice(0, 5);
   const canAct = reason.trim().length > 0 && selected.length > 0 && !busy;
 
-  /** Snapshot of the school's template, names, images and the principal's print switches, kept on the certificate (see TemplateCertificateInfo). */
+  /** Snapshot of the school's template, names, images and the principal's print switches, kept on the certificate (see TemplateCertificateInfo). The names are record-keeping only — the renderer never prints staff names (school request, Dec 2026). */
   function buildTemplateInfo(): TemplateCertificateInfo {
     const info: TemplateCertificateInfo = {
       templateURL: schoolTemplate!.imageUrl,
@@ -102,6 +104,7 @@ export default function CertificateModal({
       const st = stats.get(s.id)!;
       return {
         ...(template ? { style: "template" as const, template } : {}),
+        // Names stay on the stored record as before; the renderer alone guarantees they never print.
         ...(profile?.displayName ? { teacherName: profile.displayName } : {}),
         ...(memberSchool?.principalName ? { principalName: memberSchool.principalName } : {}),
         studentId: s.id,
@@ -140,7 +143,7 @@ export default function CertificateModal({
     try {
       const records = await prepare();
       await downloadCertificates(
-        records.map((r) => toRenderData(r, schoolLogo)),
+        records.map((r) => toRenderData(r, schoolLogo, templateOn && includeDate)),
         t("certificate.zipName", { className }),
         (done, total) => setProgress(total > 1 ? t("certificate.preparing", { done, total }) : "")
       );
@@ -217,6 +220,18 @@ export default function CertificateModal({
           </p>
           {!templateOn && <p className="text-xs text-cream-600">{t("certificate.autoFill")}</p>}
         </div>
+
+        {templateOn && (
+          <label className="flex items-center gap-2 text-sm text-navy">
+            <input
+              type="checkbox"
+              checked={includeDate}
+              onChange={(e) => setIncludeDate(e.target.checked)}
+              className="h-4 w-4 accent-navy"
+            />
+            {t("certificate.includeDate", "Include the date on the certificate")}
+          </label>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <button onClick={handleIssue} disabled={!canAct} className="btn-gold inline-flex items-center gap-1.5 disabled:opacity-50">

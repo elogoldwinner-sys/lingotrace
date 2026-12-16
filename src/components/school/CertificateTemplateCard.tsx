@@ -90,8 +90,9 @@ export default function CertificateTemplateCard({
               layoutVersion,
               labelLang,
               textColor: textColor || DEFAULT_TEXT_COLOR,
-              principalName: ar ? "أ. خالد العتيبي" : "Mr. Khaled Al-Otaibi",
-              teacherName: ar ? "أ. سارة أحمد" : "Ms. Sarah Ahmed",
+              // Staff names are never printed on certificates (school request, Dec 2026); the preview shows the role labels only.
+              principalName: "",
+              teacherName: "",
               showPrincipalSignature: true,
               showStamp: true,
               showTeacherSignature: true,
