@@ -28,52 +28,22 @@ export default function HomePage() {
         </h1>
         <p className="text-sm text-cream-600 mb-10">{t("home.subtitle")}</p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Link
-            to="/teacher/login"
-            className="card p-8 flex flex-col items-center gap-3 hover:shadow-md hover:border-gold/40 border border-transparent transition"
-          >
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-navy text-gold">
-              <GraduationCap size={30} />
-            </div>
-            <h2 className="text-lg font-semibold text-navy">{t("home.teacherPortal")}</h2>
-            <p className="text-sm text-cream-600">{t("home.teacherPortalDesc")}</p>
-          </Link>
-
-          <a
-            href="https://private.lingobite.org/"
-            className="card p-8 flex flex-col items-center gap-3 hover:shadow-md hover:border-gold/40 border border-transparent transition"
-          >
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
-              <UserRound size={30} aria-hidden="true" />
-            </div>
-            <h2 className="text-lg font-semibold text-navy">{t("home.privateTutorPortal")}</h2>
-            <p className="text-sm text-cream-600">{t("home.privateTutorPortalDesc")}</p>
-          </a>
-
-          <Link
-            to="/parent/login"
-            className="card p-8 flex flex-col items-center gap-3 hover:shadow-md hover:border-gold/40 border border-transparent transition"
-          >
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gold-50 text-gold">
-              <Heart size={30} />
-            </div>
-            <h2 className="text-lg font-semibold text-navy">{t("home.parentPortal")}</h2>
-            <p className="text-sm text-cream-600">{t("home.parentPortalDesc")}</p>
-          </Link>
+        <div className="mx-auto grid max-w-2xl grid-cols-2 gap-3 sm:gap-4">
+          {[
+            { to: "/teacher/login", icon: GraduationCap, tone: "bg-navy text-gold", title: t("home.teacherPortal"), desc: t("home.teacherPortalDesc") },
+            { to: "/parent/login", icon: Heart, tone: "bg-gold-50 text-gold", title: t("home.parentPortal"), desc: t("home.parentPortalDesc") },
+            { to: "/school/login", icon: Building2, tone: "bg-blue-50 text-blue-700", title: t("sp.schoolPortalLink", "School portal"), desc: t("sp.homeSchoolDesc", "For principals, department heads and counselors") },
+            { to: "https://private.lingobite.org/", icon: UserRound, tone: "bg-emerald-100 text-emerald-800", title: t("home.privateTutorPortal"), desc: t("home.privateTutorPortalDesc"), external: true },
+          ].map(({ to, icon: Icon, tone, title, desc, external }) => {
+            const className = "card flex flex-col items-center gap-2 px-2 py-4 transition hover:shadow-md hover:border-gold/40 border border-transparent sm:px-5 sm:py-5";
+            const content = <>
+              <div className={`flex h-10 w-10 items-center justify-center rounded-full sm:h-12 sm:w-12 ${tone}`}><Icon size={23} aria-hidden="true" /></div>
+              <h2 className="text-base font-semibold text-navy sm:text-lg">{title}</h2>
+              <p className="text-xs leading-snug text-cream-600 sm:text-sm">{desc}</p>
+            </>;
+            return external ? <a key={to} href={to} className={className}>{content}</a> : <Link key={to} to={to} className={className}>{content}</Link>;
+          })}
         </div>
-        <Link
-          to="/school/login"
-          className="card mt-6 flex items-center justify-center gap-3 p-5 hover:shadow-md hover:border-gold/40 border border-transparent transition"
-        >
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-navy text-gold">
-            <Building2 size={22} />
-          </div>
-          <div className="text-start">
-            <h2 className="text-base font-semibold text-navy">{t("sp.schoolPortalLink", "School portal")}</h2>
-            <p className="text-xs text-cream-600">{t("sp.homeSchoolDesc", "For principals, department heads and counselors")}</p>
-          </div>
-        </Link>
       </div>
       {/* Discreet platform-admin entry: almost invisible until hovered / focused. Real protection is the Firestore rules. */}
       <Link
