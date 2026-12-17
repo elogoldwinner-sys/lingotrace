@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import Logo from "../common/Logo";
 import AnimatedLogo, { AnimatedName, useLogoAnimation } from "../common/AnimatedLogo";
 import { useTheme } from "../../contexts/ThemeContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { isAdminEmail } from "../../lib/admin";
 import { useFeature } from "../../contexts/SchoolContext";
 import sidebarOwl from "../../assets/kid-dashboard/sidebar-owl.webp";
 import {
@@ -33,6 +35,18 @@ export const navItems = [
   { to: "/teacher/projects", key: "projects", icon: FolderCheck },
   { to: "/teacher/linked-activities", key: "linkedActivities", icon: GraduationCap },
 ];
+
+// Owner-only entry for the private review. The separate workspace verifies
+// Google identity and its own server-side entitlement before granting access.
+export function usePrivateTutorOwnerEntry() {
+  const { user, profile } = useAuth();
+  const { i18n } = useTranslation();
+  if (!profile || !user?.emailVerified || !isAdminEmail(user.email)) return null;
+  return {
+    href: "https://private.lingobite.org/",
+    label: i18n.language.toLowerCase().startsWith("ar") ? "المعلّم الخاص" : "Private Tutor",
+  };
+}
 
 interface SidebarProps {
   /** md+ only: docked-and-pushes-content collapse state (persisted — see AppLayout). */
@@ -66,6 +80,7 @@ export default function Sidebar({ collapsed, mobileOpen, onToggle, onNavigate }:
   const { theme } = useTheme();
   const isKid = theme === "kid";
   const examsOn = useFeature("examsGames");
+  const privateTutor = usePrivateTutorOwnerEntry();
 
   return (
     <>
@@ -164,6 +179,21 @@ export default function Sidebar({ collapsed, mobileOpen, onToggle, onNavigate }:
               </span>
             </NavLink>
             )
+          )}
+          {privateTutor && (
+            <a
+              href={privateTutor.href}
+              onClick={onNavigate}
+              referrerPolicy="no-referrer"
+              aria-label={privateTutor.label}
+              title={privateTutor.label}
+              className={`flex items-center gap-3 rounded-lg py-1.5 text-sm font-medium transition-colors ${
+                isKid ? "text-white/85 hover:bg-white/10 hover:text-white" : "text-cream-200/80 hover:bg-white/5 hover:text-cream-100"
+              } ${mobileOpen ? "justify-start px-3" : "justify-center px-0"} ${collapsed ? "md:justify-center md:px-0" : "md:justify-start md:px-3"}`}
+            >
+              <GraduationCap size={isKid ? 20 : 17} strokeWidth={2.2} className="shrink-0" aria-hidden />
+              <span className={`truncate ${mobileOpen ? "inline" : "hidden"} ${collapsed ? "md:hidden" : "md:inline"}`}>{privateTutor.label}</span>
+            </a>
           )}
         </nav>
         {isKid && (

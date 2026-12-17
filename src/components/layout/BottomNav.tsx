@@ -1,10 +1,10 @@
 import { NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Lock, Minimize2 } from "lucide-react";
+import { GraduationCap, Lock, Minimize2 } from "lucide-react";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useFeature } from "../../contexts/SchoolContext";
 import { useFullscreenMode } from "../../lib/fullscreen";
-import { navItems } from "./Sidebar";
+import { navItems, usePrivateTutorOwnerEntry } from "./Sidebar";
 
 /** Full-screen mode: the sidebar's links as a sticky bottom bar, so the page gets the sidebar's width back. */
 export default function BottomNav() {
@@ -12,6 +12,7 @@ export default function BottomNav() {
   const { theme } = useTheme();
   const isKid = theme === "kid";
   const examsOn = useFeature("examsGames");
+  const privateTutor = usePrivateTutorOwnerEntry();
   const { exit } = useFullscreenMode();
 
   const item = "flex w-[4.4rem] shrink-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-bold leading-tight transition";
@@ -49,6 +50,14 @@ export default function BottomNav() {
               )}
             </li>
           ))}
+          {privateTutor && (
+            <li>
+              <a href={privateTutor.href} referrerPolicy="no-referrer" aria-label={privateTutor.label} title={privateTutor.label} className={`${item} ${idle}`}>
+                <GraduationCap size={22} strokeWidth={2.2} aria-hidden />
+                <span className="w-full truncate text-center">{privateTutor.label}</span>
+              </a>
+            </li>
+          )}
           <li>
             <button type="button" onClick={() => void exit()} className={`${item} ${idle}`} title={t("nav.exitFullscreen", "Exit full screen")}>
               <Minimize2 size={22} strokeWidth={2.2} />
