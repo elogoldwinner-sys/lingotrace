@@ -525,6 +525,8 @@
     "subtitle": "Choose how you'd like to sign in",
     "teacherPortal": "Teacher Portal",
     "teacherPortalDesc": "Manage your classes, students, and sessions",
+    "privateTutorPortal": "Private Tutor",
+    "privateTutorPortalDesc": "Sign in to manage your private lessons and groups",
     "parentPortal": "Parent Portal",
     "parentPortalDesc": "Follow your child's progress and attendance"
   },

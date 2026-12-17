@@ -525,6 +525,8 @@
     "subtitle": "اختر طريقة تسجيل الدخول",
     "teacherPortal": "بوابة المعلم",
     "teacherPortalDesc": "إدارة الصفوف والطلاب والحصص",
+    "privateTutorPortal": "المعلّم الخاص",
+    "privateTutorPortalDesc": "سجّل الدخول لإدارة حصصك الفردية ومجموعاتك الخاصة",
     "parentPortal": "بوابة ولي الأمر",
     "parentPortalDesc": "تابع تقدّم طفلك وحضوره"
   },
