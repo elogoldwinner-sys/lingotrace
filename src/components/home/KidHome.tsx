@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { ArrowRight, Building2, ShieldCheck } from "lucide-react";
+import { ArrowRight, Building2, ShieldCheck, UserRound } from "lucide-react";
 import Logo from "../common/Logo";
 import ThemeToggle from "../common/ThemeToggle";
 import {
@@ -26,13 +26,13 @@ import globe from "../../assets/kid-home/globe.webp";
 
 /**
  * Kid-mode homepage: a lavender sky with clouds, the owl mascot, the app name,
- * "Welcome to …" and the two sign-in cards (Teacher / Parent). Balloon, rocket,
+ * "Welcome to …" and the sign-in cards (Teacher / Private Tutor / Parent). Balloon, rocket,
  * stars, the two children, the book stack and the globe are decoration only.
  *
  * Art is positioned with physical left/right utilities on purpose: the scene
  * looks the same in Arabic (RTL) as in English.
  */
-type Tone = "teacher" | "parent";
+type Tone = "teacher" | "parent" | "privateTutor";
 
 const TONES: Record<
   Tone,
@@ -43,6 +43,13 @@ const TONES: Record<
     blob: "text-[#E8DCFF]/80",
     disc: "bg-gradient-to-b from-[#6C41CE] to-[#4522A6] shadow-[0_12px_20px_-10px_rgba(69,34,166,0.8)]",
     arrow: "bg-gradient-to-b from-[#6C41CE] to-[#4522A6] shadow-[0_8px_14px_-6px_rgba(69,34,166,0.7)]",
+    ring: "focus-visible:ring-navy-300",
+  },
+  privateTutor: {
+    card: "border-[#CAEBE4] border-b-[#74BCAB] bg-gradient-to-b from-white to-[#ECFBF7] shadow-[0_22px_36px_-20px_rgba(31,125,108,0.55)]",
+    blob: "text-[#CBEFE5]/80",
+    disc: "bg-gradient-to-b from-[#319A84] to-[#226857] shadow-[0_12px_20px_-10px_rgba(31,125,108,0.8)]",
+    arrow: "bg-gradient-to-b from-[#319A84] to-[#226857] shadow-[0_8px_14px_-6px_rgba(31,125,108,0.7)]",
     ring: "focus-visible:ring-navy-300",
   },
   parent: {
@@ -68,12 +75,9 @@ function PortalCard({
   desc: string;
 }) {
   const s = TONES[tone];
-  return (
-    <Link
-      to={to}
-      className={`group relative flex flex-col items-center overflow-hidden rounded-[2.25rem] border-x-[3px] border-t-[3px] border-b-[8px] px-6 pb-7 pt-8 text-center outline-none transition-transform duration-200 ease-bouncy hover:-translate-y-1.5 focus-visible:ring-4 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${s.card} ${s.ring}`}
-    >
-      <CardBlob className={`pointer-events-none absolute left-0 top-0 h-20 w-20 ${tone === "teacher" ? "" : "hidden"} ${s.blob}`} />
+  const linkClass = `group relative flex flex-col items-center overflow-hidden rounded-[2.25rem] border-x-[3px] border-t-[3px] border-b-[8px] px-6 pb-7 pt-8 text-center outline-none transition-transform duration-200 ease-bouncy hover:-translate-y-1.5 focus-visible:ring-4 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${s.card} ${s.ring}`;
+  const content = (<>
+      <CardBlob className={`pointer-events-none absolute left-0 top-0 h-20 w-20 ${tone !== "parent" ? "" : "hidden"} ${s.blob}`} />
       <CardBlob className={`pointer-events-none absolute right-0 top-0 h-20 w-20 rotate-90 ${tone === "parent" ? "" : "hidden"} ${s.blob}`} />
       <CardBlob className={`pointer-events-none absolute bottom-0 left-0 h-24 w-24 -rotate-90 ${s.blob}`} />
       <CardBlob className={`pointer-events-none absolute bottom-0 right-0 h-28 w-28 rotate-180 ${s.blob}`} />
@@ -87,7 +91,7 @@ function PortalCard({
           <Sparks flip className="absolute -right-9 top-1/2 h-9 -translate-y-1/2" />
         </div>
 
-        <h2 className="mt-4 text-[1.65rem] font-extrabold leading-tight text-navy-700 sm:text-[1.9rem]">
+        <h2 className="mt-4 text-[1.55rem] font-extrabold leading-tight text-navy-700 lg:text-[1.72rem]">
           {title}
         </h2>
         <p className="mt-2 max-w-[16rem] text-base font-semibold leading-snug text-cream-600">{desc}</p>
@@ -98,8 +102,8 @@ function PortalCard({
           <ArrowRight size={22} strokeWidth={3} className="rtl:-scale-x-100" aria-hidden="true" />
         </span>
       </div>
-    </Link>
-  );
+    </>);
+  return tone === "privateTutor" ? <a href={to} className={linkClass}>{content}</a> : <Link to={to} className={linkClass}>{content}</Link>;
 }
 
 export default function KidHome() {
@@ -165,7 +169,7 @@ export default function KidHome() {
       </div>
 
       {/* ───────────── content ───────────── */}
-      <main className="relative z-10 mx-auto flex min-h-screen w-full max-w-[34rem] flex-col items-center justify-center px-4 pb-28 pt-20 text-center sm:max-w-[42rem] lg:max-w-[clamp(36rem,55vw,66rem)] lg:pb-12 lg:pt-12">
+      <main className="relative z-10 mx-auto flex min-h-screen w-full max-w-[34rem] flex-col items-center justify-center px-4 pb-28 pt-20 text-center sm:max-w-[42rem] lg:max-w-[clamp(42rem,66vw,70rem)] lg:pb-12 lg:pt-12">
         <div className="relative">
           <img src={owl} alt="" className="block w-[clamp(64px,7.4vw,128px)]" />
           <Sparks className="absolute -left-7 top-[46%] h-11 -translate-y-1/2 lg:-left-10 lg:h-14" />
@@ -191,13 +195,20 @@ export default function KidHome() {
           {t("home.subtitle")}
         </p>
 
-        <div className="mt-7 grid w-full grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:mt-9 lg:gap-8">
+        <div className="mt-7 grid w-full grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-3 lg:mt-9 lg:gap-6">
           <PortalCard
             to="/teacher/login"
             tone="teacher"
             icon={<CapIcon className="h-11 w-11 sm:h-14 sm:w-14" />}
             title={t("home.teacherPortal")}
             desc={t("home.teacherPortalDesc")}
+          />
+          <PortalCard
+            to="https://private.lingobite.org/"
+            tone="privateTutor"
+            icon={<UserRound className="h-11 w-11 text-white sm:h-12 sm:w-12" aria-hidden="true" />}
+            title={t("home.privateTutorPortal")}
+            desc={t("home.privateTutorPortalDesc")}
           />
           <PortalCard
             to="/parent/login"
