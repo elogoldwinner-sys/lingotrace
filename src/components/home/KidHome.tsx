@@ -82,7 +82,7 @@ function PortalCard({
   desc: string;
 }) {
   const s = TONES[tone];
-  const linkClass = `group relative flex flex-col items-center overflow-hidden rounded-[1.45rem] border-x-2 border-t-2 border-b-[5px] px-2 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4 text-center outline-none transition-transform duration-200 ease-bouncy hover:-translate-y-1.5 focus-visible:ring-4 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${s.card} ${s.ring}`;
+  const linkClass = `group relative flex flex-col items-center overflow-hidden rounded-[1.45rem] border-x-2 border-t-2 border-b-[5px] px-2 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4 lg:min-h-[15rem] lg:px-3 lg:pb-5 lg:pt-5 xl:min-h-[16.75rem] xl:px-5 xl:pb-6 xl:pt-6 text-center outline-none transition-transform duration-200 ease-bouncy hover:-translate-y-1.5 focus-visible:ring-4 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${s.card} ${s.ring}`;
   const content = (<>
       <CardBlob className={`pointer-events-none absolute left-0 top-0 h-20 w-20 ${tone !== "parent" ? "" : "hidden"} ${s.blob}`} />
       <CardBlob className={`pointer-events-none absolute right-0 top-0 h-20 w-20 rotate-90 ${tone === "parent" ? "" : "hidden"} ${s.blob}`} />
@@ -91,20 +91,20 @@ function PortalCard({
 
       <div className="relative z-10 flex h-full w-full flex-col items-center">
         <div className="relative">
-          <div className={`flex h-11 w-11 items-center justify-center rounded-full sm:h-14 sm:w-14 ${s.disc}`}>
+          <div className={`flex h-11 w-11 items-center justify-center rounded-full sm:h-14 sm:w-14 lg:h-16 lg:w-16 xl:h-20 xl:w-20 ${s.disc}`}>
             {icon}
           </div>
           <Sparks className="absolute -left-5 top-1/2 h-5 -translate-y-1/2" />
           <Sparks flip className="absolute -right-5 top-1/2 h-5 -translate-y-1/2" />
         </div>
 
-        <h2 className="mt-2 text-base font-extrabold leading-tight text-navy-700 sm:text-[1.3rem]">
+        <h2 className="mt-2 text-base font-extrabold leading-tight text-navy-700 sm:text-[1.3rem] lg:mt-3 lg:text-[1.43rem] xl:text-[1.6rem]">
           {title}
         </h2>
-        <p className="mb-1.5 mt-1 max-w-[14rem] text-xs font-semibold leading-snug text-cream-600 sm:text-sm">{desc}</p>
+        <p className="mb-1.5 mt-1 max-w-[14rem] text-xs font-semibold leading-snug text-cream-600 sm:text-sm lg:mb-2 lg:max-w-[18rem] lg:text-[0.95rem] xl:text-base">{desc}</p>
 
         <span
-          className={`mt-auto flex h-7 w-7 items-center justify-center rounded-full text-white transition-transform duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 motion-reduce:transition-none ${s.arrow}`}
+          className={`mt-auto flex h-7 w-7 lg:h-9 lg:w-9 items-center justify-center rounded-full text-white transition-transform duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 motion-reduce:transition-none ${s.arrow}`}
         >
           <ArrowRight size={15} strokeWidth={3} className="rtl:-scale-x-100" aria-hidden="true" />
         </span>
@@ -176,7 +176,7 @@ export default function KidHome() {
       </div>
 
       {/* ───────────── content ───────────── */}
-      <main className="relative z-10 mx-auto flex min-h-screen w-full max-w-[34rem] flex-col items-center justify-center px-3 pb-16 pt-16 text-center sm:max-w-[42rem] lg:pb-12 lg:pt-12">
+      <main className="relative z-10 mx-auto flex min-h-screen w-full max-w-[34rem] flex-col items-center justify-center px-3 pb-16 pt-16 text-center sm:max-w-[42rem] lg:max-w-none lg:px-6 lg:pb-12 2xl:px-9 lg:pt-12">
         <div className="relative">
           <img src={owl} alt="" className="block w-[clamp(57px,7vw,100px)]" />
           <Sparks className="absolute -left-7 top-[46%] h-11 -translate-y-1/2 lg:-left-10 lg:h-14" />
@@ -202,32 +202,32 @@ export default function KidHome() {
           {t("home.subtitle")}
         </p>
 
-        <div className="mt-5 grid w-full max-w-[32rem] grid-cols-2 gap-3 sm:gap-4">
+        <div className="mt-5 grid w-full max-w-[32rem] grid-cols-2 gap-3 sm:gap-4 lg:max-w-none lg:grid-cols-4 lg:gap-4 xl:gap-5">
           <PortalCard
             to="/teacher/login"
             tone="teacher"
-            icon={<CapIcon className="h-7 w-7 sm:h-9 sm:w-9" />}
+            icon={<CapIcon className="h-7 w-7 sm:h-9 sm:w-9 lg:h-10 lg:w-10 xl:h-11 xl:w-11" />}
             title={t("home.teacherPortal")}
             desc={t("home.teacherPortalDesc")}
           />
           <PortalCard
             to="/parent/login"
             tone="parent"
-            icon={<HeartRibbonIcon className="h-7 w-7 sm:h-9 sm:w-9" />}
+            icon={<HeartRibbonIcon className="h-7 w-7 sm:h-9 sm:w-9 lg:h-10 lg:w-10 xl:h-11 xl:w-11" />}
             title={t("home.parentPortal")}
             desc={t("home.parentPortalDesc")}
           />
           <PortalCard
             to="/school/login"
             tone="school"
-            icon={<Building2 className="h-6 w-6 text-white sm:h-8 sm:w-8" aria-hidden="true" />}
+            icon={<Building2 className="h-6 w-6 text-white sm:h-8 sm:w-8 lg:h-10 lg:w-10 xl:h-11 xl:w-11" aria-hidden="true" />}
             title={t("sp.schoolPortalLink", "School portal")}
             desc={t("sp.homeSchoolDesc", "For principals, department heads and counselors")}
           />
           <PortalCard
             to="https://private.lingobite.org/"
             tone="privateTutor"
-            icon={<UserRound className="h-6 w-6 text-white sm:h-8 sm:w-8" aria-hidden="true" />}
+            icon={<UserRound className="h-6 w-6 text-white sm:h-8 sm:w-8 lg:h-10 lg:w-10 xl:h-11 xl:w-11" aria-hidden="true" />}
             title={t("home.privateTutorPortal")}
             desc={t("home.privateTutorPortalDesc")}
           />
