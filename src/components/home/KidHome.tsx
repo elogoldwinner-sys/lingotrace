@@ -176,7 +176,7 @@ export default function KidHome() {
       </div>
 
       {/* ───────────── content ───────────── */}
-      <main className="relative z-10 mx-auto flex min-h-screen w-full max-w-[34rem] flex-col items-center justify-center px-3 pb-16 pt-16 text-center sm:max-w-[42rem] lg:pb-12 lg:pt-12">
+      <main className="relative z-10 mx-auto flex min-h-screen w-full max-w-[34rem] flex-col items-center justify-center px-3 pb-16 pt-16 text-center sm:max-w-[42rem] lg:max-w-[55rem] lg:pb-12 lg:pt-12">
         <div className="relative">
           <img src={owl} alt="" className="block w-[clamp(57px,7vw,100px)]" />
           <Sparks className="absolute -left-7 top-[46%] h-11 -translate-y-1/2 lg:-left-10 lg:h-14" />
@@ -202,7 +202,7 @@ export default function KidHome() {
           {t("home.subtitle")}
         </p>
 
-        <div className="mt-5 grid w-full max-w-[32rem] grid-cols-2 gap-3 sm:gap-4">
+        <div className="mt-5 grid w-full max-w-[32rem] grid-cols-2 gap-3 sm:gap-4 lg:max-w-[52rem] lg:grid-cols-4">
           <PortalCard
             to="/teacher/login"
             tone="teacher"
