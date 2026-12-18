@@ -28,7 +28,7 @@ export default function HomePage() {
         </h1>
         <p className="text-sm text-cream-600 mb-10">{t("home.subtitle")}</p>
 
-        <div className="mx-auto grid max-w-2xl grid-cols-2 gap-3 sm:gap-4 lg:max-w-full lg:grid-cols-4">
+        <div className="mx-auto grid max-w-2xl grid-cols-2 gap-3 sm:gap-4">
           {[
             { to: "/teacher/login", icon: GraduationCap, tone: "bg-navy text-gold", title: t("home.teacherPortal"), desc: t("home.teacherPortalDesc") },
             { to: "/parent/login", icon: Heart, tone: "bg-gold-50 text-gold", title: t("home.parentPortal"), desc: t("home.parentPortalDesc") },
